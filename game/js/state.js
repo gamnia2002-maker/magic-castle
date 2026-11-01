@@ -110,6 +110,13 @@
       return p && this.baseUrl ? this.resolve(p) : null;
     },
 
+    /* Round 4 圖片（都回傳 url 或 null；null → 呼叫端用 emoji／placeholder） */
+    setCard(id) { const p = this.manifest && this.manifest.sets.cards[id]; return p && this.baseUrl ? this.resolve(p) : null; },
+    setSil(id) { const p = this.manifest && this.manifest.sets.silhouettes[id]; return p && this.baseUrl ? this.resolve(p) : null; },
+    ballBg() { const p = this.manifest && this.manifest.sets.ball_bg; return p && this.baseUrl ? this.resolve(p) : null; },
+    setui(id) { const p = this.manifest && this.manifest.setui[id]; return p && this.baseUrl ? this.resolve(p) : null; },
+    keepsake(id) { const p = this.manifest && this.manifest.keepsake[id]; return p && this.baseUrl ? this.resolve(p) : null; },
+
     /** UI 插畫圖示（manifest.ui：id → assets/ui/<id>.png）；沒有 → null（呼叫端退回 emoji） */
     ui(id) {
       const u = id && this.manifest && this.manifest.ui;
@@ -186,7 +193,14 @@
         else if (str(v)) m.furniture[k] = str(v);
       });
     }
-    ['icons', 'jewelry', 'jewelry_worn', 'ui'].forEach((k) => {
+    m.sets = { cards: {}, silhouettes: {}, ball_bg: null };
+    if (isObj(json.sets)) {
+      ['cards', 'silhouettes'].forEach((k) => {
+        if (isObj(json.sets[k])) Object.keys(json.sets[k]).forEach((id) => { const v = str(json.sets[k][id]); if (v) m.sets[k][id] = v; });
+      });
+      m.sets.ball_bg = str(json.sets.ball_bg);
+    }
+    ['icons', 'jewelry', 'jewelry_worn', 'ui', 'setui', 'keepsake'].forEach((k) => {
       m[k] = {};
       if (isObj(json[k])) Object.keys(json[k]).forEach((id) => { const v = str(json[k][id]); if (v) m[k][id] = v; });
     });
@@ -199,9 +213,17 @@
   let state = null;
   let saveTimer = null;
 
+  function freshSets() {
+    return {
+      owned: [], tickets: 0, completions: 0, pityMisses: 0, draws: 0,
+      keepsakes: {}, seriesClaimed: { A: false, B: false, GRAND: false },
+      ballsAttended: 0, ballBest: 0, ballStars: {}, ballLast: null,
+    };
+  }
+
   function fresh(name) {
     return {
-      version: 1,
+      version: 2,
       name: cleanName(name) || C.defaultName,
       gold: C.startGold,
       magic: 0,
@@ -214,7 +236,8 @@
       endingSeen: false,
       tasks: {},              // taskId -> { done, plays, at }
       fetch: null,            // 取物送物進行中（第 2 階段使用）
-      clothes: { owned: C.startClothes.slice(), worn: Object.assign({}, C.startWorn) },
+      clothes: { owned: C.startClothes.slice(), worn: Object.assign({}, C.startWorn, { set: null }) },
+      sets: freshSets(),
       wizard: { done: {}, lastAt: 0 },
       createdAt: Date.now(),
       savedAt: 0,
@@ -224,6 +247,33 @@
   function cleanName(n) {
     if (typeof n !== 'string') return '';
     return n.replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, C.nameMaxLength);
+  }
+
+  /** 套裝／抽獎／舞會資料：缺少或壞掉的欄位一律補預設；舊存檔（沒有 sets）依已完成任務數遷移 */
+  function sanitizeSets(r, s) {
+    const SC = D.SETS_CONFIG;
+    const base = freshSets();
+    if (!isObj(r)) {
+      const done = Object.keys(s.tasks).filter((k) => s.tasks[k].done).length;
+      base.completions = done;
+      base.tickets = Math.floor(done / SC.ticketEvery);
+      return base;
+    }
+    const int = (v) => Math.max(0, Math.floor(num(v, 0)));
+    if (Array.isArray(r.owned)) base.owned = Array.from(new Set(r.owned.filter((id) => D.setById[id])));
+    base.tickets = int(r.tickets);
+    base.completions = int(r.completions);
+    base.pityMisses = clamp(int(r.pityMisses), 0, SC.pity - 1);
+    base.draws = int(r.draws);
+    if (isObj(r.keepsakes)) {
+      Object.keys(r.keepsakes).forEach((k) => { const n = int(r.keepsakes[k]); if (D.keepsakeById[k] && n > 0) base.keepsakes[k] = n; });
+    }
+    if (isObj(r.seriesClaimed)) Object.keys(base.seriesClaimed).forEach((k) => { base.seriesClaimed[k] = !!r.seriesClaimed[k]; });
+    base.ballsAttended = int(r.ballsAttended);
+    base.ballBest = clamp(int(r.ballBest), 0, 100);
+    if (isObj(r.ballStars)) Object.keys(r.ballStars).forEach((k) => { if (D.setById[k] && r.ballStars[k]) base.ballStars[k] = true; });
+    base.ballLast = isObj(r.ballLast) ? r.ballLast : null;
+    return base;
   }
 
   /** 讀入的存檔一律經過檢查，壞掉或舊版欄位不會讓遊戲壞掉 */
@@ -269,6 +319,7 @@
       });
     }
     if (isObj(raw.fetch) && D.taskById[raw.fetch.taskId]) s.fetch = Object.assign({}, raw.fetch);
+    s.sets = sanitizeSets(raw.sets, s);
 
     if (isObj(raw.clothes)) {
       const owned = Array.isArray(raw.clothes.owned) ? raw.clothes.owned.filter((id) => D.clothingById[id]) : [];
@@ -280,7 +331,12 @@
         if (item && item.slot === slot.id && s.clothes.owned.indexOf(id) >= 0) s.clothes.worn[slot.id] = id;
         else if (id === null && !slot.required) s.clothes.worn[slot.id] = null;
       });
+      if (typeof worn.set === 'string' && s.sets.owned.indexOf(worn.set) >= 0) s.clothes.worn.set = worn.set;
     }
+    // 擁有的套裝一定要有它的 4 件配套首飾
+    s.sets.owned.forEach((id) => D.setById[id].pieces.forEach((p) => {
+      if (D.clothingById[p] && s.clothes.owned.indexOf(p) < 0) s.clothes.owned.push(p);
+    }));
     if (isObj(raw.wizard)) {
       if (isObj(raw.wizard.done)) {
         Object.keys(raw.wizard.done).forEach((k) => { if (D.WIZARD.events.some((e) => e.id === k)) s.wizard.done[k] = raw.wizard.done[k]; });
@@ -402,6 +458,7 @@
         const it = D.clothingById[s.clothes.worn[slot]];
         if (it) charm += it.charm;
       });
+      if (s.clothes.worn.set && D.setById[s.clothes.worn.set]) charm += D.SETS_CONFIG.charm; // 穿套裝 +20
       const placed = s.furniture.filter((f) => f.room && State.suits(f.fid, f.room)).length;
       const done = Object.keys(s.roomsDone).length;
       const decor = done * 6 + Math.min(placed, 54) / 54 * 46;
@@ -475,7 +532,7 @@
     suits(fid, roomId) {
       const item = D.furnitureById[fid];
       const room = D.roomById[roomId];
-      return !!(item && room && item.rooms.indexOf(room.type) >= 0);
+      return !!(item && room && item.shop !== false && item.rooms.indexOf(room.type) >= 0); // 獎勵裝飾不算「專屬 6 件」
     },
     roomProgress(roomId) {
       const room = D.roomById[roomId];
@@ -531,8 +588,9 @@
       state.tasks[taskId] = rec;
       if (state.fetch && state.fetch.taskId === taskId) state.fetch = null;
       const reward = applyReward(first ? { gold: t.reward, magic: C.taskMagic } : { gold: C.replayGold });
+      const comp = State.addCompletion(1); // 每完成一次任務（含重玩）+1；每 3 次 1 張抽獎券
       changed('task');
-      return { task: t, first, reward };
+      return { task: t, first, reward, ticketsGained: comp.tickets };
     },
 
     /* ----- 衣物 ----- */
@@ -557,6 +615,7 @@
       const it = D.clothingById[itemId];
       if (!it || !State.owns(itemId)) return false;
       state.clothes.worn[it.slot] = itemId;
+      if (it.slot === 'bottom') state.clothes.worn.set = null; // 選了裙子／褲子 → 脫下套裝
       changed('wear');
       return true;
     },
@@ -585,12 +644,16 @@
         // 在公主的房間自動穿睡衣（只換圖卡，不改穿著）
         return { item: main, label: '睡衣', candidates: ['sleepwear'], isDefault: false, mainIndex: 0, filter: bottom.filter };
       }
+      const setDef = worn.set && D.setById[worn.set];
       return {
         item: main,
         candidates: [style.heroine, `${cat.id}${n}`, `${cat.id}_${n}`, `${cat.id}-${n}`, `style${style.mainIndex + 1}`],
         isDefault: !!style.isDefault,
         mainIndex: style.mainIndex,
         filter: main.filter,
+        // 穿套裝：畫面改用 sets.cards[id]（不套顏色濾鏡，首飾位置表用 key "set"）；找不到圖時 hud 會退回上面的洋裝圖卡
+        setId: setDef ? setDef.id : null,
+        label: setDef ? setDef.name : undefined,
       };
     },
 
@@ -613,7 +676,205 @@
     },
 
     applyReward(r) { const out = applyReward(r); changed('reward'); return out; },
+
+    /* ============ Round 4：套裝／抽獎／舞會（資料在 state.sets，規則見 docs/SPEC_R4_SETS.md）============ */
+    setsState() { return state.sets; },
+    tickets() { return state.sets.tickets; },
+    setOwned(id) { return state.sets.owned.indexOf(id) >= 0; },
+    allSetsOwned() { return D.SETS.every((x) => State.setOwned(x.id)); },
+    /** 完成任務計數：每次 +1（含重玩）；每 ticketEvery 次給 1 張券。不自行 changed()（由呼叫端決定）；有新券時發 bus 'ticket' */
+    addCompletion(n) {
+      const SC = D.SETS_CONFIG;
+      let tickets = 0;
+      for (let i = 0; i < (n || 1); i++) {
+        state.sets.completions += 1;
+        if (state.sets.completions % SC.ticketEvery === 0) { state.sets.tickets += 1; tickets += 1; }
+      }
+      if (tickets) bus.emit('ticket', { n: tickets, tickets: state.sets.tickets });
+      return { tickets, completions: state.sets.completions };
+    },
+    giveTickets(n) { state.sets.tickets = Math.max(0, state.sets.tickets + Math.floor(num(n, 0))); changed('tickets'); return state.sets.tickets; },
+    setTickets(n) { state.sets.tickets = Math.max(0, Math.floor(num(n, 0))); changed('tickets'); return state.sets.tickets; },
+    /** 取得套裝（同時送 4 件配套首飾）；已擁有 → false */
+    ownSet(id) {
+      const def = D.setById[id];
+      if (!def || State.setOwned(id)) return false;
+      state.sets.owned.push(id);
+      def.pieces.forEach((p) => { if (D.clothingById[p] && state.clothes.owned.indexOf(p) < 0) state.clothes.owned.push(p); });
+      changed('set');
+      return true;
+    },
+    /** 穿上／脫下套裝（id=null 脫下）。必須已擁有 */
+    wearSet(id) {
+      if (id == null) { state.clothes.worn.set = null; changed('wear'); return true; }
+      if (!D.setById[id] || !State.setOwned(id)) return false;
+      state.clothes.worn.set = id;
+      changed('wear');
+      return true;
+    },
+    /** 一鍵穿上該套裝的 4 件配套首飾 */
+    wearSetPieces(id) {
+      const def = D.setById[id];
+      if (!def) return 0;
+      let n = 0;
+      def.pieces.forEach((p) => { const it = D.clothingById[p]; if (it && State.owns(p)) { state.clothes.worn[it.slot] = p; n++; } });
+      changed('wear');
+      return n;
+    },
+    /** 目前穿著中、屬於該套裝的配套首飾件數 */
+    setPiecesWorn(id, worn) {
+      const def = D.setById[id];
+      worn = worn || state.clothes.worn;
+      if (!def) return 0;
+      return def.pieces.filter((p) => { const it = D.clothingById[p]; return it && worn[it.slot] === p; }).length;
+    },
+    pityLeft() { return D.SETS_CONFIG.pity - state.sets.pityMisses; },
+    ticketNeed() { const e = D.SETS_CONFIG.ticketEvery; return e - (state.sets.completions % e); },
+    /** 抽之前的檢查（順序固定）：全收集 → 沒券 → 金幣不夠 → ok */
+    canDraw() {
+      const SC = D.SETS_CONFIG;
+      if (State.allSetsOwned()) return { ok: false, reason: 'all' };
+      if (state.sets.tickets < 1) return { ok: false, reason: 'tickets', need: State.ticketNeed() };
+      if (state.gold < SC.drawCost) return { ok: false, reason: 'gold', short: SC.drawCost - state.gold };
+      return { ok: true };
+    },
+    /** 測試用：預先指定接下來幾次抽獎的結果（'set' | 'miss'），每抽一次消耗一個 */
+    forceDraw(list) { forceQueue = Array.isArray(list) ? list.filter((x) => x === 'set' || x === 'miss') : []; },
+    resetDraw() { forceQueue = []; state.sets.pityMisses = 0; state.sets.draws = 0; changed('draw'); },
+    /** 抽一次。回傳 { ok:false, reason… } 或 { ok:true, kind:'set'|'consolation', set?, keepsake?, gold?, pityLeft } */
+    doDraw() {
+      const SC = D.SETS_CONFIG;
+      const chk = State.canDraw();
+      if (!chk.ok) return chk;
+      state.sets.tickets -= 1;
+      state.gold -= SC.drawCost;
+      state.sets.draws += 1;
+      const forced = forceQueue.shift();
+      let isSet;
+      if (forced === 'set') isSet = true;
+      else if (forced === 'miss') isSet = false;
+      else if (state.sets.pityMisses >= SC.pity - 1) isSet = true; // 保底
+      else isSet = Math.random() < SC.setChance;
+      let res;
+      if (isSet) {
+        const pool = D.SETS.filter((x) => !State.setOwned(x.id));
+        const pick = pool[Math.floor(Math.random() * pool.length)];
+        state.sets.pityMisses = 0;
+        State.ownSet(pick.id);
+        res = { ok: true, kind: 'set', set: pick };
+      } else {
+        state.sets.pityMisses = Math.min(state.sets.pityMisses + 1, SC.pity - 1);
+        const kp = D.KEEPSAKES[Math.floor(Math.random() * D.KEEPSAKES.length)];
+        state.sets.keepsakes[kp.id] = (state.sets.keepsakes[kp.id] || 0) + 1;
+        state.gold += SC.consolationGold;
+        res = { ok: true, kind: 'consolation', keepsake: kp, gold: SC.consolationGold };
+      }
+      res.pityLeft = State.pityLeft();
+      changed('draw');
+      State.save();
+      return res;
+    },
+    /* ----- 系列收藏獎勵 ----- */
+    seriesProgress(key) {
+      const se = D.SERIES[key];
+      if (!se) return { have: 0, total: 0, complete: false, claimed: false };
+      const have = se.sets.filter((id) => State.setOwned(id)).length;
+      return { have, total: se.sets.length, complete: have === se.sets.length, claimed: !!state.sets.seriesClaimed[key] };
+    },
+    /** 領取系列獎勵：把裝飾加進家具收納箱（只能領一次，需集滿） */
+    claimSeries(key) {
+      const se = D.SERIES[key];
+      if (!se) return { ok: false, reason: 'unknown' };
+      const p = State.seriesProgress(key);
+      if (p.claimed) return { ok: false, reason: 'claimed' };
+      if (!p.complete) return { ok: false, reason: 'incomplete' };
+      state.sets.seriesClaimed[key] = true;
+      const f = { uid: state.nextUid++, fid: se.deco, room: null, x: 50, y: 70, flip: false };
+      state.furniture.push(f);
+      changed('series');
+      State.save();
+      return { ok: true, furniture: f, deco: se.deco };
+    },
+    /* ----- 舞會邀請函（第 3 次呼叫使用）----- */
+    invites() { return Math.max(0, 1 + Math.floor(state.sets.completions / D.SETS_CONFIG.inviteEvery) - state.sets.ballsAttended); },
+    inviteNeed() { const e = D.SETS_CONFIG.inviteEvery; return e - (state.sets.completions % e); },
+    /** 測試用：加任務完成次數（走一般的券／邀請函邏輯） */
+    giveCompletions(n) { const r = State.addCompletion(n); changed('completions'); return r; },
+
+    /* ----- 舞會時間 ----- */
+    /** 測試用：強制所有評審的個人加減分（0 / 3 / -3…）；null = 回到隨機 */
+    setBallJitter(n) { ballJitterForce = (n == null || isNaN(Number(n))) ? null : Number(n); return ballJitterForce; },
+    /**
+     * 舞會基本分（純函式，不改狀態）。worn 省略 = 目前穿著。回傳 { score, parts:[{id,label,pts}], matches, hasSet }
+     * 30 底分；穿套裝 +25（沒套裝但裙子是舞會禮服款 +10）；套裝的配套首飾每件 +9；
+     * 其他首飾每件 +3（沒套裝）／+2（有套裝）；整套 4 件都配 +9；上限 100。
+     */
+    ballScore(worn) {
+      const B = D.SETS_CONFIG.ball;
+      worn = worn || state.clothes.worn;
+      const parts = [{ id: 'base', label: '基本分', pts: B.base }];
+      let score = B.base;
+      const setDef = worn.set && D.setById[worn.set];
+      if (setDef) {
+        score += B.setBonus; parts.push({ id: 'set', label: '穿套裝', pts: B.setBonus });
+      } else {
+        const bottom = D.clothingById[worn.bottom];
+        const cat = bottom && D.categoryById[bottom.cat];
+        const st = cat && cat.styles[bottom.style];
+        if (st && st.heroine === 'ballgown') { score += B.ballgownBonus; parts.push({ id: 'ballgown', label: '舞會禮服', pts: B.ballgownBonus }); }
+      }
+      let matches = 0;
+      ['crown', 'necklace', 'earrings', 'bracelet'].forEach((slot) => {
+        const id = worn[slot];
+        if (!D.clothingById[id]) return;
+        if (setDef && setDef.pieces.indexOf(id) >= 0) { matches++; score += B.matchBonus; parts.push({ id: slot, label: '配套首飾', pts: B.matchBonus }); }
+        else { const pts = setDef ? B.otherWithSet : B.otherNoSet; score += pts; parts.push({ id: slot, label: '首飾', pts }); }
+      });
+      if (setDef && matches === 4) { score += B.fullBonus; parts.push({ id: 'full', label: '整套配齊', pts: B.fullBonus }); }
+      return { score: Math.min(B.cap, score), parts, matches, hasSet: !!setDef };
+    },
+    /**
+     * 參加舞會：消耗 1 張邀請函（ballsAttended+1）、隨機 3 位不同妖精當評審、發獎勵、存檔。
+     * 沒有邀請函 → { ok:false, reason:'invites', need }
+     */
+    attendBall() {
+      const B = D.SETS_CONFIG.ball;
+      if (State.invites() < 1) return { ok: false, reason: 'invites', need: State.inviteNeed() };
+      const base = State.ballScore();
+      const worn = state.clothes.worn;
+      const pool = D.FAIRIES.slice().sort(() => Math.random() - 0.5).slice(0, B.judges);
+      const tierOf = (s) => (s < 50 ? 'low' : s < 80 ? 'mid' : 'high');
+      const judges = pool.map((f) => {
+        const jitter = ballJitterForce != null ? ballJitterForce : B.jitter[Math.floor(Math.random() * B.jitter.length)];
+        const score = clamp(base.score + jitter, 0, 100);
+        const list = B.comments[tierOf(score)];
+        return { fairy: f.id, name: f.name, score, comment: list[Math.floor(Math.random() * list.length)] };
+      });
+      const final = Math.round(judges.reduce((a, j) => a + j.score, 0) / judges.length);
+      const stars = clamp(Math.ceil(final / 20), 1, 5);
+      state.sets.ballsAttended += 1;
+      const got = applyReward({ gold: Math.round(final * B.goldMult), magic: final >= B.magicAt ? B.magic : 0 });
+      const rewards = { gold: got.gold, magic: got.magic, keepsake: null, ticket: 0, star: null };
+      if (final >= B.keepsakeAt) {
+        const kp = D.KEEPSAKES[Math.floor(Math.random() * D.KEEPSAKES.length)];
+        state.sets.keepsakes[kp.id] = (state.sets.keepsakes[kp.id] || 0) + 1;
+        rewards.keepsake = kp.id;
+      }
+      if (final >= B.starAt && worn.set && D.setById[worn.set] && !state.sets.ballStars[worn.set]) {
+        state.sets.ballStars[worn.set] = true;
+        state.sets.tickets += 1;
+        rewards.star = worn.set;
+        rewards.ticket = 1;
+      }
+      state.sets.ballBest = Math.max(state.sets.ballBest, final);
+      state.sets.ballLast = { score: final, stars, set: worn.set || null, judges, rewards, at: Date.now() };
+      changed('ball');
+      State.save();
+      return { ok: true, score: final, stars, base: base.score, parts: base.parts, judges, rewards, set: worn.set || null };
+    },
   };
+  let ballJitterForce = null;
+  let forceQueue = [];
 
   /** 發獎勵（不觸發 changed，由呼叫端觸發）。回傳實際獲得的內容 */
   function applyReward(r) {

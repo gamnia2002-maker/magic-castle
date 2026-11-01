@@ -19,7 +19,7 @@
   /* ---------- 基本設定 ---------- */
   const CONFIG = {
     title: '我的魔法城堡',
-    version: '1.1.0',
+    version: '1.2.0',
     saveKey: 'myMagicCastle.save.v2',
     defaultName: '艾琳',
     nameSuggestions: ['艾琳', '莉亞', '小花', '甜甜', '星語', '朵朵', '安安', '晴晴'],
@@ -305,6 +305,10 @@
     { id: 'c_jewel', name: '首飾盒', emoji: '💍', price: 35, rooms: ['closet'], size: 0.85 },
     { id: 'c_coats', name: '外套架', emoji: '🧥', price: 30, rooms: ['closet'], size: 1.1 },
     { id: 'c_mirror', name: '試衣鏡', emoji: '🪞', price: 45, rooms: ['closet'], size: 1.2 },
+    // 套裝收藏獎勵裝飾（Round 4）：不在商店販售（shop:false），可放進任何一間可進入的房間；不計入「房間完成」的 6 件
+    { id: 'deco_series_a', name: '星光水晶噴泉', emoji: '⛲', price: 0, shop: false, rooms: PLAY_ROOMS.map((r) => r.type), size: 1.35 },
+    { id: 'deco_series_b', name: '玫瑰花園鞦韆亭', emoji: '🌹', price: 0, shop: false, rooms: PLAY_ROOMS.map((r) => r.type), size: 1.35 },
+    { id: 'deco_grand', name: '夢幻旋轉木馬王座', emoji: '🎠', price: 0, shop: false, rooms: PLAY_ROOMS.map((r) => r.type), size: 1.35 },
   ];
 
   /* ---------- 衣物：7 類 × 6 款式 × 5 顏色 = 210 件 ----------
@@ -523,6 +527,8 @@
     explorer: { crown: { x: 49, y: 8, w: 16 }, necklace: { x: 48, y: 22.5, w: 14 }, earrings: { x: 49, y: 19.5, w: 4.5, dx: 6.3 }, bracelet: { x: 45, y: 41, w: 6 } },
     sleepwear: { crown: { x: 49, y: 8, w: 16 }, necklace: { x: 49, y: 23, w: 14 }, earrings: { x: 49, y: 19.5, w: 4.5, dx: 6.3 }, bracelet: { x: 37, y: 36, w: 6 } },
     veil: { crown: { x: 49, y: 8, w: 16 }, necklace: { x: 48, y: 22.5, w: 14 }, earrings: { x: 49, y: 19.5, w: 4.5, dx: 6.3 }, bracelet: { x: 46, y: 46, w: 6 } },
+    // 套裝圖卡（sets.cards）專用，初始值 = daily；獨立一個 key，之後可單獨微調
+    set: { crown: { x: 49, y: 8, w: 16 }, necklace: { x: 47, y: 22.5, w: 14 }, earrings: { x: 49, y: 19.5, w: 4.5, dx: 6.3 }, bracelet: { x: 39, y: 45, w: 6 } },
   };
 
   /* ---------- emoji → 小遊戲圖示 id（manifest.icons 的 key；涵蓋 TASKS 用到的所有 emoji） ----------
@@ -537,6 +543,58 @@
     '🩰': 'ballet_shoes', '🎀': 'ribbon', '🧸': 'teddy', '🛏️': 'bed', '🌹': 'rose',
     '🦎': 'lizard', '🪨': 'stone', '💖': 'potion_heart', '🌷': 'tulip',
   };
+
+  /* ---------- Round 4：神秘套裝（docs/SPEC_R4_SETS.md）----------
+   * pieces：取得套裝時一併送的 4 件配套首飾（既有衣物 id）。desc 一句暖心描述。
+   * 所有數字都在 SETS_CONFIG（可自行調整）。 */
+  const SETS = [
+    { id: 'starlight', name: '星光夜曲', series: 'A', emoji: '🌌', colors: ['#d9d3f7', '#b9c8f0'],
+      pieces: ['crown-2-2', 'necklace-2-2', 'earrings-2-2', 'bracelet-5-2'], desc: '把夜空裡的星星織進裙襬，走到哪裡都閃閃發亮。' },
+    { id: 'pearl', name: '海洋珍珠', series: 'A', emoji: '🐚', colors: ['#d6f1f4', '#e6e0f7'],
+      pieces: ['crown-0-1', 'necklace-3-1', 'earrings-0-1', 'bracelet-0-1'], desc: '像海浪輕輕唱歌，帶著溫柔的珍珠光澤。' },
+    { id: 'snow', name: '雪晶女王', series: 'A', emoji: '❄️', colors: ['#e3f1fb', '#f1f4ff'],
+      pieces: ['crown-5-1', 'necklace-5-1', 'earrings-5-1', 'bracelet-4-1'], desc: '雪花落在肩上，優雅又清涼的冬日女王。' },
+    { id: 'rose', name: '玫瑰華爾滋', series: 'B', emoji: '🌹', colors: ['#fbd6e2', '#f6e3ee'],
+      pieces: ['crown-1-0', 'necklace-1-0', 'earrings-1-0', 'bracelet-1-0'], desc: '隨著華爾滋轉圈圈，玫瑰花瓣輕輕飄落。' },
+    { id: 'spring', name: '春花仙子', series: 'B', emoji: '🌸', colors: ['#dcf5d9', '#fde8f0'],
+      pieces: ['crown-1-3', 'necklace-4-3', 'earrings-3-3', 'bracelet-2-3'], desc: '春天的花朵都來打招呼，帶來滿滿的好心情。' },
+  ];
+  /* 系列收藏：集滿該系列的套裝，可領一次裝飾（deco_*，加入家具收納箱，可放進任何房間） */
+  const SERIES = {
+    A: { id: 'A', name: '夜與水之歌', sets: ['starlight', 'pearl', 'snow'], deco: 'deco_series_a', decoName: '星光水晶噴泉' },
+    B: { id: 'B', name: '花之詩', sets: ['rose', 'spring'], deco: 'deco_series_b', decoName: '玫瑰花園鞦韆亭' },
+    GRAND: { id: 'GRAND', name: '全套收藏家', sets: ['starlight', 'pearl', 'snow', 'rose', 'spring'], deco: 'deco_grand', decoName: '夢幻旋轉木馬王座' },
+  };
+  const SETS_CONFIG = {
+    ticketEvery: 3,        // 每完成 3 個任務得 1 張抽獎券
+    drawCost: 120,         // 每抽一次的金幣（另外要 1 張券）
+    setChance: 0.25,       // 抽到套裝的機率
+    pity: 5,               // 保底：連續沒中 4 次，第 5 次必中
+    consolationGold: 30,   // 安慰獎金幣（另外 1 個小物）
+    inviteEvery: 2,        // 開局 1 張舞會邀請函，之後每完成 2 個任務 +1
+    charm: 20,             // 穿套裝時魅力 +20
+    ball: {
+      base: 30, setBonus: 25, ballgownBonus: 10, matchBonus: 9, otherNoSet: 3, otherWithSet: 2, fullBonus: 9, cap: 100,
+      judges: 3, jitter: [-3, 0, 3], goldMult: 1.2, magicAt: 70, magic: 2, keepsakeAt: 60, starAt: 90,
+      // 評審的短評（依分數分級，每級 3 種說法，語氣都是鼓勵）
+      comments: {
+        low: ['好可愛！', '好有精神的打扮呢～', '很有自己的風格喔！'],
+        mid: ['真漂亮～', '好看好看，很適合妳！', '哇，閃閃發光呢～'],
+        high: ['像真正的公主！', '太完美了，我們都看呆了！', '今晚的舞會女王就是妳！'],
+      },
+    },
+  };
+  /* 安慰獎小物（assets/keepsake/<id>.png） */
+  const KEEPSAKES = [
+    { id: 'kp_ribbon', name: '緞帶髮飾', emoji: '🎀' }, { id: 'kp_hairpin', name: '閃亮髮夾', emoji: '📎' },
+    { id: 'kp_charm', name: '幸運小吊飾', emoji: '🔔' }, { id: 'kp_candy_jar', name: '糖果罐', emoji: '🍬' },
+    { id: 'kp_dust_bag', name: '星塵小袋', emoji: '👝' }, { id: 'kp_clover', name: '四葉幸運草', emoji: '🍀' },
+    { id: 'kp_music_box', name: '小音樂盒', emoji: '🎶' }, { id: 'kp_bunny', name: '兔兔玩偶', emoji: '🐰' },
+    { id: 'kp_shell', name: '彩虹貝殼', emoji: '🐚' }, { id: 'kp_snow_globe', name: '雪花水晶球', emoji: '🔮' },
+    { id: 'kp_pressed_flower', name: '押花書籤', emoji: '🌼' }, { id: 'kp_gloves', name: '蕾絲小手套', emoji: '🧤' },
+    { id: 'kp_perfume', name: '花香小香水', emoji: '🧴' }, { id: 'kp_comb', name: '珍珠小梳子', emoji: '💎' },
+    { id: 'kp_letter', name: '祕密小信封', emoji: '💌' }, { id: 'kp_teacup', name: '花朵小茶杯', emoji: '🍵' },
+  ];
 
   /* ---------- 索引 ---------- */
   function indexBy(list) { const m = {}; list.forEach((x) => { m[x.id] = x; }); return m; }
@@ -558,7 +616,10 @@
     categoryById: indexBy(CLOTHING_CATEGORIES),
     tasksByFairy: FAIRIES.reduce((m, f) => { m[f.id] = TASKS.filter((t) => t.fairy === f.id); return m; }, {}),
     fairiesByRoom: ROOMS.reduce((m, r) => { m[r.id] = FAIRIES.filter((f) => f.room === r.id); return m; }, {}),
-    furnitureByRoom: PLAY_ROOMS.reduce((m, r) => { m[r.id] = FURNITURE.filter((f) => f.rooms.indexOf(r.type) >= 0); return m; }, {}),
+    furnitureByRoom: PLAY_ROOMS.reduce((m, r) => { m[r.id] = FURNITURE.filter((f) => f.shop !== false && f.rooms.indexOf(r.type) >= 0); return m; }, {}),
+    SETS, SERIES, SETS_CONFIG, KEEPSAKES,
+    setById: indexBy(SETS),
+    keepsakeById: indexBy(KEEPSAKES),
   };
 
   root.PG = root.PG || {};

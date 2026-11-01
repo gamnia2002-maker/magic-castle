@@ -33,9 +33,10 @@
         })));
 
       function list() {
-        if (cur === 'all') return D.FURNITURE;
+        const sold = D.FURNITURE.filter((f) => f.shop !== false); // 獎勵裝飾（shop:false）不在商店販售
+        if (cur === 'all') return sold;
         const type = cur === 'here' ? roomType : cur;
-        return D.FURNITURE.filter((f) => f.rooms.indexOf(type) >= 0);
+        return sold.filter((f) => f.rooms.indexOf(type) >= 0);
       }
       function renderTabs() {
         clear(tabs);

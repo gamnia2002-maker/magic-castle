@@ -115,7 +115,10 @@
   function buildDock() {
     const dock = clear($('#dock'));
     const btn = (icon, label, action, fn) =>
-      h('button', { class: 'dock-btn', 'data-action': action, onClick: fn }, h('span', { class: 'dock-icon' }, UI.uiIcon(icon, 26)), h('span', { class: 'dock-label' }, label));
+      h('button', { class: 'dock-btn', 'data-action': action, onClick: fn },
+        h('span', { class: 'dock-icon' }, typeof icon === 'string' ? UI.uiIcon(icon, 26) : icon),
+        h('span', { class: 'dock-label' }, label),
+        action === 'sets-hub' ? h('span', { class: 'dock-badge', hidden: true, 'aria-label': '有新東西' }) : null);
     UI.append(dock, [
       btn('🛒', '家具店', 'shop', () => PG.Shop.openShop()),
       btn('📦', '收納箱', 'storage', () => PG.Shop.openStorage()),
@@ -123,7 +126,9 @@
       btn('🪞', '衣櫥', 'wardrobe', () => PG.Wardrobe.open()),
       btn('💾', '存檔', 'save', manualSave),
       btn('⚙️', '設定', 'settings', openSettings),
+      btn(UI.setuiIcon('gift_box', '🎁', 26), '套裝', 'sets-hub', () => PG.Sets.openHub()),
     ]);
+    PG.Sets.updateBadge();
   }
   function manualSave() {
     if (State.save()) UI.toast('💾 已存檔！'); else UI.toast('無法存檔（瀏覽器不允許）');
@@ -246,6 +251,22 @@
     summonWizard(eventId) { ensureGame(); return PG.Wizard.summon(eventId || undefined); },
     wizardPending: () => (State.has() ? State.wizardPending() : null),
     playEnding() { ensureGame(); return PG.Ending.play(null); },
+    /* ----- Round 4：套裝／抽獎／收藏冊／舞會 ----- */
+    giveTickets(n) { ensureGame(); return State.giveTickets(n == null ? 1 : n); },
+    setTickets(n) { ensureGame(); return State.setTickets(n); },
+    grantSet(id) { ensureGame(); return State.ownSet(id); },
+    forceDraw(list) { ensureGame(); State.forceDraw(list); return true; },
+    resetDraw() { ensureGame(); State.resetDraw(); return true; },
+    getSets: () => (State.has() ? JSON.parse(JSON.stringify(State.get().sets)) : null),
+    wearSet(id) { ensureGame(); return State.wearSet(id == null ? null : id); },
+    setBallJitter(n) { return State.setBallJitter(n); }, // n = 0 / 3 / -3…；null = 回到隨機
+    ballScore: () => (State.has() ? State.ballScore() : null),
+    openSets() { ensureGame(); return PG.Sets.openHub(); },
+    openDraw() { ensureGame(); return PG.Sets.openDraw(); },
+    openBook(tab) { ensureGame(); return PG.Sets.openBook(tab); }, // tab: 'sets'（預設）| 'keep'
+    openBall() { ensureGame(); return PG.Sets.openBall(); },
+    claimSeries(key) { ensureGame(); return State.claimSeries(key); },
+    giveCompletions(n) { ensureGame(); return State.giveCompletions(n == null ? 1 : n); },
     closeAll: () => UI.closeAll(),
     reloadAssets: () => PG.Assets.load(),
     data: D,

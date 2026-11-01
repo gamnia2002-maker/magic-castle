@@ -232,3 +232,16 @@ Art of each swatch (guess; the data.js names are in the same index order): skirt
 
 ## Tomato / apple (memory flip)
 `assets/icons/tomato.png` is now a squat, flat-topped, deep-red tomato with a green star-shaped calyx and short stem; `assets/icons/apple.png` is a yellow-green apple with a pink blush, a brown stem and a leaf. Same ids and paths as before. Old versions: `assets/icons_v1_backup/`.
+
+
+## Round 4 — 神秘套裝 / 收藏冊 / 舞會（全部 GenerateImage 插畫，風格同 heroine_reference.jpg）
+manifest 新 key：`sets`（cards / silhouettes / ball_bg）、`setui`、`keepsake`；`furniture` 新增 3 件 `deco_*`。
+| 路徑 | 尺寸 | 說明 |
+|---|---|---|
+| sets/card_<id>.jpg | 864x1152 | 5 套限定禮服圖卡（同一位公主，同姿勢，**不含**皇冠/項鍊/耳環/手環，由遊戲疊加首飾；位置表沿用 daily）。id: starlight 星光夜曲、rose 玫瑰華爾滋、pearl 海洋珍珠、snow 雪晶女王、spring 春花仙子 |
+| sets/sil_<id>.jpg | 864x1152 | 對應的神祕剪影圖卡（繪製的水彩剪影，未擁有時在收藏冊顯示；與彩色圖卡同構圖） |
+| sets/ball_bg.jpg | 1152x864 | 舞會場景背景（下半部留白給公主與妖精） |
+| setui/*.png | 192x192 透明 | draw_machine, draw_ticket, gift_box, gift_box_open, capsule_pink/blue/gold, book_closed, book_open, ball_invite, ball_trophy, ball_fan, dance_card, medal_gold, dust_pouch, ribbon_lock |
+| keepsake/kp_*.png | 160x160 透明 | 16 件安慰獎小物：ribbon hairpin charm candy_jar dust_bag clover music_box bunny shell snow_globe pressed_flower gloves perfume comb letter teacup |
+| furniture/deco_series_a.png | 256x256 | 星光水晶噴泉（系列 A 獎勵）；deco_series_b 玫瑰花園鞦韆亭（系列 B）；deco_grand 夢幻旋轉木馬王座（全套獎勵） |
+原始拼圖：sheets/setui_main.jpg / setui_keepsake.jpg / setui_decor.jpg；切圖：`python3 tools/slice_sheets.py setui`。

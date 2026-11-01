@@ -124,6 +124,23 @@
     if (m && (idOverride || D.UI_ICON.emoji[m[1]] || PG.Assets.iconId(m[1]))) return [uiIcon(m[1], size, idOverride), ' ' + m[2]];
     return str;
   }
+  /** Round 4 圖示（assets/setui、assets/keepsake）：kind 'setui' | 'keepsake'；沒有圖或失敗 → emoji */
+  function setuiIcon(id, emoji, size, kind) {
+    const wrap = h('span', { class: 'uii', dataset: { ui: id } }, h('span', { class: 'uii-t' }, emoji));
+    if (size) wrap.style.fontSize = size + 'px';
+    const url = kind === 'keepsake' ? PG.Assets.keepsake(id) : PG.Assets.setui(id);
+    if (url) {
+      const img = new root.Image();
+      img.className = 'ui-icon';
+      img.alt = '';
+      img.draggable = false;
+      img.onload = () => { wrap.classList.add('has-img'); };
+      img.onerror = () => { img.remove(); wrap.classList.remove('has-img'); };
+      img.src = url;
+      wrap.appendChild(img);
+    }
+    return wrap;
+  }
   /** 按鈕／列的文字標籤：開頭的 emoji 換成圖示，外層包 span.lbl（在 column 版型的按鈕中也維持同一行） */
   function label(str, size, idOverride) { return h('span', { class: 'lbl' }, lead(str, size, idOverride)); }
   function roomIcon(room, size) { return uiIcon(room.emoji, size, D.UI_ICON.rooms[room.id]); }
@@ -192,6 +209,7 @@
       opts.buttons.forEach((b) => {
         row.appendChild(h('button', {
           class: 'btn ' + (b.cls || ''),
+          'data-action': b.action || null,
           onClick: () => {
             if (b.onClick) b.onClick();
             if (!b.keepOpen) close();
@@ -223,7 +241,7 @@
     const head = h('div', { class: 'sheet-head' },
       h('h2', { class: 'sheet-title' }, lead(opts.title || '', 0, opts.titleIcon)),
       opts.headExtra || null,
-      h('button', { class: 'icon-btn', 'aria-label': '關閉', onClick: () => close() }, uiIcon('✕', 18)));
+      h('button', { class: 'icon-btn', 'aria-label': '關閉', 'data-action': 'sheet-close', onClick: () => close() }, uiIcon('✕', 18)));
     const body = h('div', { class: 'sheet-body' });
     const card = h('div', { class: 'sheet-card ' + (opts.cls || ''), role: 'dialog' },
       h('div', { class: 'sheet-grip' }), head, body);
@@ -364,5 +382,5 @@
   /** 純文字中的 {name} 代換 */
   function fill(text) { return String(text).replace(/\{name\}/g, PG.State.has() ? PG.State.princessName() : '公主'); }
 
-  PG.UI = { h, append, clear, $, assetBox, addImg, furniIcon, icon, itemIcon, uiIcon, lead, label, roomIcon, taskIcon, fairyIcon, modal, sheet, closeAll, topOverlay, confirm, toast, celebrate, confetti, rewardChips, showScreen, fill };
+  PG.UI = { h, append, clear, $, assetBox, addImg, furniIcon, icon, itemIcon, uiIcon, setuiIcon, lead, label, roomIcon, taskIcon, fairyIcon, modal, sheet, closeAll, topOverlay, confirm, toast, celebrate, confetti, rewardChips, showScreen, fill };
 })(window);

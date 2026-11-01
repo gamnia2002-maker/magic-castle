@@ -19,11 +19,27 @@
   let lastHeroKey = '';
   let prevGold = null;
 
+  /**
+   * 這個 look 實際要畫的圖片：穿套裝且有套裝圖卡 → 套裝圖（不上色、首飾位置 key = 'set'）；
+   * 否則一般洋裝／紗衣圖卡（out.key = heroine key）。回傳 { url, filter, key }
+   */
+  function resolveLook(look, out) {
+    out = out || {};
+    if (look.setId) {
+      const su = PG.Assets.setCard(look.setId);
+      if (su) { out.key = 'set'; return { url: su, filter: 'none', key: 'set' }; }
+    }
+    const url = PG.Assets.heroine(look, out);
+    return { url, filter: look.filter, key: out.key };
+  }
+
   /** 建立公主圖卡的圖片區（也給衣櫥/服裝店試穿使用）。worn 可省略＝目前穿著 */
   function heroineArt(worn, extraClass) {
     const look = State.heroineLook(worn);
     const out = {};
-    const url = PG.Assets.heroine(look, out);
+    const rl = resolveLook(look, out);
+    const url = rl.url;
+    look.filter = rl.filter;
     const box = assetBox(url, { emoji: '👸', label: '（公主圖卡待補）', colors: ['#fff3e6', '#f3dcef'], imgClass: 'heroine-base' }, 'heroine ' + (extraClass || ''));
     if (url) {
       // 框架 = 與圖片完全相同的 3:4 矩形（contain 置中），底圖、染色層、首飾層都放在裡面，百分比座標才不會漂移
@@ -154,7 +170,8 @@
       // 圖卡：只有圖或顏色改變時才重建，避免閃爍
       const look = State.heroineLook();
       const w = s.clothes.worn;
-      const key = (PG.Assets.heroine(look) || 'none') + '|' + look.filter + '|' +
+      const rl = resolveLook(look);
+      const key = (rl.url || 'none') + '|' + rl.filter + '|' + (w.set || '') + '|' +
         [w.crown, w.necklace, w.earrings, w.bracelet].join(',') + '|' + (PG.Assets.manifest ? 1 : 0);
       if (forceArt || key !== lastHeroKey) {
         lastHeroKey = key;

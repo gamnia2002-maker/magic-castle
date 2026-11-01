@@ -18,7 +18,8 @@
   function open(mode, catId) {
     if (!State.has()) return null;
     const shop = mode === 'shop';
-    let cat = D.categoryById[catId] || D.CLOTHING.categories[0];
+    const SETS_CAT = { id: 'sets', name: '套裝', icon: '🎁', slot: null, styles: [] }; // 第一個分頁：已擁有的套裝
+    let cat = catId === 'sets' ? SETS_CAT : (D.categoryById[catId] || D.CLOTHING.categories[0]);
     const tryWorn = Object.assign({}, State.get().clothes.worn);
     let selected = null; // item id
 
@@ -36,7 +37,7 @@
       const info = h('div', { class: 'wd-info' });
       const st = State.stats();
       const wornItems = State.wornItems(tryWorn);
-      const charm = D.CONFIG.baseCharm + wornItems.reduce((a, i) => a + i.charm, 0);
+      const charm = D.CONFIG.baseCharm + wornItems.reduce((a, i) => a + i.charm, 0) + (tryWorn.set ? D.SETS_CONFIG.charm : 0);
       UI.append(info, [
         h('div', { class: 'wd-line' }, UI.uiIcon('💖', 20), ` 魅力 ${Math.min(100, charm)}`, charm !== st.charm ? h('small', { class: charm > st.charm ? 'up' : 'down' }, ` (${charm > st.charm ? '+' : ''}${charm - st.charm})`) : null),
         h('div', { class: 'wd-line' }, UI.uiIcon('👗', 20, 'ui_stat_wardrobe'), ` 衣櫥 ${st.wardrobe}%（${State.get().clothes.owned.length}/${D.CLOTHING.items.length}）`),
@@ -48,15 +49,43 @@
 
     function renderTabs() {
       clear(tabs);
-      D.CLOTHING.categories.forEach((c) => tabs.appendChild(h('button', {
-        class: 'tab' + (c.id === cat.id ? ' active' : ''), dataset: { cat: c.id },
+      [SETS_CAT].concat(D.CLOTHING.categories).forEach((c) => tabs.appendChild(h('button', {
+        class: 'tab' + (c.id === cat.id ? ' active' : ''), dataset: { cat: c.id }, 'data-action': 'wd-tab-' + c.id,
         onClick: () => { cat = c; selected = null; renderTabs(); renderList(); renderBar(); },
-      }, UI.uiIcon(c.icon, 20, 'ui_tab_' + c.id), ' ' + c.name)));
+      }, c.id === 'sets' ? UI.setuiIcon('gift_box', '🎁', 20) : UI.uiIcon(c.icon, 20, 'ui_tab_' + c.id), ' ' + c.name)));
+    }
+
+    /** 套裝分頁：已擁有的套裝縮圖，點一下穿上、再點一下脫下 */
+    function renderSets() {
+      const owned = D.SETS.filter((x) => State.setOwned(x.id));
+      if (!owned.length) {
+        list.appendChild(h('div', { class: 'empty' }, UI.setuiIcon('gift_box', '🎁', 56), h('p', null, '去抽獎得到第一套吧'),
+          h('button', { class: 'btn btn-primary', 'data-action': 'wd-go-draw', onClick: () => { sh.close(); PG.Sets.openDraw(); } }, UI.label('🎁 去抽獎'))));
+        return;
+      }
+      const grid = h('div', { class: 'wd-sets' });
+      owned.forEach((def) => {
+        const wornNow = State.get().clothes.worn.set === def.id;
+        const n = State.setPiecesWorn(def.id);
+        grid.appendChild(h('button', {
+          class: 'wd-set' + (wornNow ? ' worn' : ''), dataset: { set: def.id }, 'data-action': 'wd-set-' + def.id, 'aria-pressed': wornNow ? 'true' : 'false',
+          onClick: () => {
+            if (wornNow) { State.wearSet(null); UI.toast('已脫下套裝'); } else { State.wearSet(def.id); UI.toast('穿上了「' + def.name + '」！'); }
+            afterChange();
+          },
+        },
+        h('div', { class: 'wd-set-img' }, UI.assetBox(PG.Assets.setCard(def.id), { emoji: def.emoji, colors: def.colors })),
+        h('b', null, def.name),
+        h('small', null, `已搭配 ${n}/4`),
+        wornNow ? h('span', { class: 'wd-set-on' }, UI.uiIcon('✅', 16)) : null));
+      });
+      list.appendChild(grid);
     }
 
     function renderList() {
       clear(list);
       list.scrollTop = 0;
+      if (cat.id === 'sets') { renderSets(); return; }
       let shown = 0;
       cat.styles.forEach((style, s) => {
         const items = D.CLOTHING_ITEMS_BY_CAT[cat.id].filter((i) => i.style === s)
@@ -70,12 +99,13 @@
             const cls = ['swatch'];
             if (owned) cls.push('owned');
             if (tryWorn[it.slot] === it.id) cls.push('tried');
-            if (State.get().clothes.worn[it.slot] === it.id) cls.push('worn');
+            // 穿著套裝時，套裝蓋過裙子／褲子：日常洋裝不顯示 ✓（✓ 只出現在「套裝」分頁的套裝上）
+            if (State.get().clothes.worn[it.slot] === it.id && !(it.slot === 'bottom' && State.get().clothes.worn.set)) cls.push('worn');
             if (selected === it.id) cls.push('selected');
             return h('button', {
               class: cls.join(' '), dataset: { item: it.id }, 'aria-label': it.name, title: it.name,
               style: { '--sw': it.hex },
-              onClick: () => { selected = it.id; tryWorn[it.slot] = it.id; renderPreview(); renderList(); renderBar(); },
+              onClick: () => { selected = it.id; tryWorn[it.slot] = it.id; if (it.slot === 'bottom') tryWorn.set = null; renderPreview(); renderList(); renderBar(); },
             }, UI.itemIcon(it, 'sw-icon'), owned ? null : h('span', { class: 'sw-price' }, UI.uiIcon('🪙', 11), it.price));
           }))));
       });
@@ -88,9 +118,13 @@
 
     function renderBar() {
       clear(bar);
+      if (cat.id === 'sets') {
+        UI.append(bar, [h('span', { class: 'wd-hint' }, UI.uiIcon('👆', 20), ' 點套裝穿上，再點一下脫下；首飾可以自己搭配！')]);
+        return;
+      }
       const it = selected ? D.clothingById[selected] : null;
       const slot = D.CLOTHING.slots.find((x) => x.id === cat.slot);
-      const wornNow = State.get().clothes.worn[cat.slot];
+      const wornNow = (cat.slot === 'bottom' && State.get().clothes.worn.set) ? null : State.get().clothes.worn[cat.slot];
       if (!it) {
         UI.append(bar, [h('span', { class: 'wd-hint' }, UI.uiIcon('👆', 20), ' 點顏色就能試穿！')]);
       } else {
