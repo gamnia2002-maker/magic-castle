@@ -1,0 +1,256 @@
+/* =========================================================
+ * main.js — 啟動、標題／取名／開場／主畫面流程、底部按鈕、設定、window.__game
+ * ========================================================= */
+(function (root) {
+  'use strict';
+  const PG = root.PG;
+  const D = PG.DATA;
+  const State = PG.State;
+  const UI = PG.UI;
+  const { h, clear, $ } = UI;
+
+  /* ---------------- 標題 ---------------- */
+  function renderTitle() {
+    const scr = $('#screen-title');
+    clear(scr);
+    const bg = UI.assetBox(PG.Assets.title(), { emoji: '🏰', colors: ['#fff3e6', '#e9d5f5'] }, 'title-bg');
+    const has = State.hasSave();
+    const save = has ? State.peekSave() : null;
+    UI.append(scr, [
+      bg,
+      h('div', { class: 'title-content' },
+        h('div', { class: 'title-plate' },
+          h('div', { class: 'title-sub' }, '✿ 小公主的 ✿'),
+          h('h1', { class: 'title-logo' }, D.CONFIG.title)),
+        h('div', { class: 'title-buttons' },
+          has ? h('button', { class: 'btn btn-primary btn-big', 'data-action': 'continue', onClick: continueGame },
+            UI.label('▶ 繼續遊戲'), h('small', null, `${State.princessName(save)}　`, UI.uiIcon('🪙'), ` ${save.gold}`)) : null,
+          h('button', { class: 'btn ' + (has ? 'btn-soft' : 'btn-primary') + ' btn-big', 'data-action': 'new', onClick: newGame }, UI.label('✨ 開始新遊戲')),
+          h('button', { class: 'btn btn-soft', onClick: showHelp }, UI.label('❓ 玩法說明')))),
+    ]);
+  }
+  function showTitle() {
+    PG.Assets.load();
+    UI.closeAll();
+    renderTitle();
+    UI.showScreen('title');
+  }
+  function continueGame() {
+    if (!State.load()) { UI.toast('找不到存檔'); return; }
+    if (!State.get().introDone) { startIntro(); return; }
+    enterMain();
+  }
+  async function newGame() {
+    if (State.hasSave()) {
+      const ok = await UI.confirm('開始新遊戲會把舊的存檔蓋掉喔，要重新開始嗎？', '重新開始', '先不要');
+      if (!ok) return;
+    }
+    showNaming();
+  }
+
+  /* ---------------- 取名 ---------------- */
+  function showNaming() {
+    const scr = $('#screen-name');
+    clear(scr);
+    const input = h('input', {
+      id: 'name-input', class: 'name-input', type: 'text', maxlength: String(D.CONFIG.nameMaxLength),
+      value: D.CONFIG.defaultName, placeholder: '公主的名字', autocomplete: 'off', enterkeyhint: 'done',
+    });
+    const chips = h('div', { class: 'name-chips' }, D.CONFIG.nameSuggestions.map((n) =>
+      h('button', { class: 'chip-btn', onClick: () => { input.value = n; } }, n)));
+    const go = () => {
+      const name = PG.util.cleanName(input.value) || D.CONFIG.defaultName;
+      State.reset(name);
+      State.save();
+      startIntro();
+    };
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+    UI.append(scr, h('div', { class: 'name-card frame' },
+      h('div', { class: 'name-emoji' }, UI.uiIcon('👸', 72)),
+      h('h2', null, '幫公主取個名字吧'),
+      input, chips,
+      h('div', { class: 'name-buttons' },
+        h('button', { class: 'btn btn-soft', onClick: showTitle }, UI.label('◀ 返回')),
+        h('button', { class: 'btn btn-primary btn-big', 'data-action': 'start', onClick: go }, '出發！'))));
+    UI.showScreen('name');
+  }
+
+  /* ---------------- 開場 ---------------- */
+  function startIntro() {
+    const scr = $('#screen-intro');
+    clear(scr);
+    const pages = D.STORY.intro;
+    let i = 0;
+    const emoji = h('div', { class: 'story-emoji' });
+    const text = h('p', { class: 'story-text' });
+    const dots = h('div', { class: 'story-dots' });
+    const next = h('button', { class: 'btn btn-primary btn-big', 'data-action': 'intro-next' });
+    const skip = h('button', { class: 'btn btn-soft btn-mini', onClick: finish }, '略過');
+    UI.append(scr, h('div', { class: 'story-card frame' }, emoji, text, dots, h('div', { class: 'story-buttons' }, skip, next)));
+    function show() {
+      clear(emoji).appendChild(UI.uiIcon(pages[i].emoji, 72));
+      text.textContent = UI.fill(pages[i].text);
+      clear(next);
+      next.appendChild(i < pages.length - 1 ? h('span', { class: 'lbl' }, '繼續 ', UI.uiIcon('▶')) : h('span', { class: 'lbl' }, '進入城堡！'));
+      clear(dots);
+      pages.forEach((_, k) => dots.appendChild(h('i', { class: k === i ? 'on' : '' })));
+    }
+    function finish() { State.setIntroDone(); State.save(); enterMain(); }
+    next.addEventListener('click', () => { if (i < pages.length - 1) { i++; show(); } else finish(); });
+    show();
+    UI.showScreen('intro');
+  }
+
+  /* ---------------- 主畫面 ---------------- */
+  function enterMain() {
+    PG.Assets.load();
+    UI.closeAll();
+    UI.showScreen('main');
+    PG.HUD.update(true);
+    PG.Castle.renderStage();
+    PG.Tasks.renderTracker();
+    setTimeout(() => PG.Wizard.check(false), 600);
+  }
+
+  function buildDock() {
+    const dock = clear($('#dock'));
+    const btn = (icon, label, action, fn) =>
+      h('button', { class: 'dock-btn', 'data-action': action, onClick: fn }, h('span', { class: 'dock-icon' }, UI.uiIcon(icon, 26)), h('span', { class: 'dock-label' }, label));
+    UI.append(dock, [
+      btn('🛒', '家具店', 'shop', () => PG.Shop.openShop()),
+      btn('📦', '收納箱', 'storage', () => PG.Shop.openStorage()),
+      btn('👗', '服裝店', 'clothes-shop', () => PG.Wardrobe.openShop()),
+      btn('🪞', '衣櫥', 'wardrobe', () => PG.Wardrobe.open()),
+      btn('💾', '存檔', 'save', manualSave),
+      btn('⚙️', '設定', 'settings', openSettings),
+    ]);
+  }
+  function manualSave() {
+    if (State.save()) UI.toast('💾 已存檔！'); else UI.toast('無法存檔（瀏覽器不允許）');
+  }
+  function showHelp() {
+    UI.modal({
+      title: '❓ 玩法說明', cls: 'help-modal',
+      body: h('ul', { class: 'help-list' }, D.STORY.help.map((x) => h('li', null, h('span', null, UI.uiIcon(x.icon, 24)), h('p', null, x.text)))),
+      buttons: [{ label: '知道了', cls: 'btn-primary' }],
+    });
+  }
+  function openSettings() {
+    const s = UI.sheet({ title: '⚙️ 設定' });
+    UI.append(s.body, h('div', { class: 'settings' }, [
+      h('button', { class: 'btn btn-primary btn-big', onClick: () => { manualSave(); } }, UI.label('💾 存檔')),
+      h('button', { class: 'btn btn-soft btn-big', onClick: () => { s.close(); showHelp(); } }, UI.label('❓ 玩法說明')),
+      h('button', { class: 'btn btn-soft btn-big', onClick: () => { s.close(); State.save(); showTitle(); } }, UI.label('🏠 回標題畫面')),
+      h('button', {
+        class: 'btn btn-danger btn-big', 'data-action': 'restart',
+        onClick: async () => {
+          const ok = await UI.confirm('真的要刪除存檔，從頭開始嗎？', '重新開始', '先不要');
+          if (ok) { s.close(); State.clearSave(); showNaming(); }
+        },
+      }, UI.label('🔄 重新開始')),
+      h('p', { class: 'ver' }, `${D.CONFIG.title} v${D.CONFIG.version}`),
+    ]));
+  }
+
+  /** CSS 偽元素用的圖示（已穿徽章 ✔、完成房間閃光 ✨）：只有 manifest 有圖才改用 background-image，否則維持文字 */
+  function applyCssIcons() {
+    const rootEl = document.documentElement;
+    [['--ui-check-badge', 'ui_check_badge', 'has-ui-check'], ['--ui-burst', 'ui_burst', 'has-ui-burst']].forEach(([v, id, cls]) => {
+      const url = PG.Assets.ui(id);
+      if (url) rootEl.style.setProperty(v, `url("${url}")`); else rootEl.style.removeProperty(v);
+      rootEl.classList.toggle(cls, !!url);
+    });
+  }
+
+  /* ---------------- 啟動 ---------------- */
+  function boot() {
+    PG.HUD.mount($('#hud'));
+    PG.Castle.mount($('#scene'));
+    buildDock();
+    PG.Assets.load();
+    PG.bus.on('assets', () => {
+      if (PG.currentScreen === 'title') renderTitle();
+      buildDock(); // manifest 載入後把導覽列 emoji 換成插畫
+      applyCssIcons();
+    });
+    renderTitle();
+    UI.showScreen('title');
+    // 手機：禁止雙指縮放/長按選單造成的干擾
+    document.addEventListener('contextmenu', (e) => { if (e.target.closest('.furni, .mg-field, .fairy')) e.preventDefault(); });
+  }
+
+  /* ---------------- 除錯／測試 hook ---------------- */
+  function ensureGame() {
+    if (!State.has()) { State.newGame(D.CONFIG.defaultName); State.get().introDone = true; }
+    if (PG.currentScreen !== 'main') enterMain();
+  }
+  root.__game = {
+    version: D.CONFIG.version,
+    PG,
+    getState: () => (State.has() ? JSON.parse(JSON.stringify(State.get())) : null),
+    setState(partial) { ensureGame(); State.patch(partial); PG.HUD.update(true); PG.Castle.renderStage(); return root.__game.getState(); },
+    getStats: () => (State.has() ? State.stats() : null),
+    screen: () => PG.currentScreen,
+    newGame(name) { State.reset(name || D.CONFIG.defaultName); State.get().introDone = true; State.save(); enterMain(); return root.__game.getState(); },
+    reset() { State.clearSave(); State.newGame(); showTitle(); },
+    showTitle, showNaming, startIntro, enterMain,
+    save: () => State.save(),
+    load() { const ok = State.load(); if (ok) enterMain(); return ok; },
+    giveGold(n) { ensureGame(); return State.addGold(n == null ? 100 : n); },
+    goto(roomId) { ensureGame(); return PG.Castle.goto(roomId, 'fade'); },
+    currentRoom: () => (State.has() ? State.get().room : null),
+    startTask(id) { ensureGame(); return PG.Tasks.start(id); },
+    /** 不玩小遊戲直接完成任務（測試用） */
+    completeTask(id) { ensureGame(); const t = D.taskById[id]; return t ? PG.Tasks.finish(t) : null; },
+    openShop(tab) { ensureGame(); return PG.Shop.openShop(tab); },
+    openStorage() { ensureGame(); return PG.Shop.openStorage(); },
+    openWardrobe(catId) { ensureGame(); return PG.Wardrobe.open('closet', catId); },
+    openClothesShop(catId) { ensureGame(); return PG.Wardrobe.openShop(catId); },
+    openMap() { ensureGame(); return PG.Castle.openMap(); },
+    openSettings,
+    buyFurniture(fid) { ensureGame(); return State.buyFurniture(fid); },
+    /** 把收納箱內一件家具（fid）放進目前房間；x,y 為百分比（可省略） */
+    placeFurniture(fid, x, y) {
+      ensureGame();
+      const f = State.storage().find((i) => i.fid === fid) || State.storage()[0];
+      return f ? PG.Castle.placeFromStorage(f.uid, x, y) : false;
+    },
+    /** 買並放好足夠家具讓目前房間完成（測試用） */
+    decorateRoom(roomId) {
+      ensureGame();
+      roomId = roomId || State.get().room;
+      if (State.get().room !== roomId) PG.Castle.goto(roomId, 'fade');
+      const room = D.roomById[roomId];
+      if (room.hub) return null; // 大廳不能擺家具
+      (D.furnitureByRoom[roomId] || []).forEach((f) => {
+        let own = State.get().furniture.find((i) => i.fid === f.id);
+        if (!own) { State.get().gold += f.price; own = State.buyFurniture(f.id).furniture; }
+        if (own && own.room !== roomId) PG.Castle.placeFromStorage(own.uid);
+      });
+      return State.roomProgress(roomId);
+    },
+    /** 完成房間（條件已達成走正常流程；否則強制完成，測試用） */
+    async completeRoom(roomId) {
+      ensureGame();
+      roomId = roomId || State.get().room;
+      if (State.roomProgress(roomId).ready) return PG.Castle.checkRoom(roomId);
+      const res = State.completeRoom(roomId, true);
+      if (!res) return null;
+      State.save();
+      await UI.celebrate({ emoji: '🏆', title: `${res.room.name} 布置完成！`, got: res.reward });
+      if (res.grand) await PG.Ending.play(res.grand);
+      return res;
+    },
+    giveClothing(id) { ensureGame(); return State.giveClothing(id); },
+    wear(id) { ensureGame(); return State.wear(id); },
+    summonWizard(eventId) { ensureGame(); return PG.Wizard.summon(eventId || undefined); },
+    wizardPending: () => (State.has() ? State.wizardPending() : null),
+    playEnding() { ensureGame(); return PG.Ending.play(null); },
+    closeAll: () => UI.closeAll(),
+    reloadAssets: () => PG.Assets.load(),
+    data: D,
+  };
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})(window);
