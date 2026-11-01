@@ -25,7 +25,11 @@
 /* 抽獎畫面 */
 .sets-sheet { position: relative; height: 90%; }
 .draw-sheet .sheet-body { display: flex; flex-direction: column; align-items: center; gap: 8px; padding-top: 2px; }
-.draw-machine { flex: none; display: flex; justify-content: center; min-height: 100px; }
+.draw-machine { flex: none; display: flex; justify-content: center; min-height: 80px; }
+/* 抽獎按鈕與訊息固定在抽獎畫面底部（不用捲動就看得到）；上方內容在 .sheet-body 內自己捲動 */
+.draw-footer { flex: none; display: flex; flex-direction: column; gap: 6px; padding: 8px 12px 12px; background: var(--cream); border-top: 3px dashed #f0e2f7; }
+.draw-footer .draw-msg { min-height: 2.4em; padding: 4px 10px; font-size: 15px; }
+.draw-footer .draw-go { min-height: 52px; }
 .draw-machine .ui-icon { width: 1.1em; height: 1.1em; }
 .draw-chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
 .draw-chip { margin: 0; display: inline-flex; align-items: center; gap: 2px; font-size: 15px; background: #fff; color: var(--ink); }
@@ -36,7 +40,7 @@
 }
 .draw-thumbs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; width: 100%; }
 .draw-thumb { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; }
-.draw-thumb-img { width: 100%; aspect-ratio: 3 / 4; border-radius: 10px; overflow: hidden; border: 2px solid #fff; box-shadow: 0 2px 6px rgba(100, 60, 120, .3); background: #fff; }
+.draw-thumb-img { width: 100%; aspect-ratio: 1 / 1.05; border-radius: 10px; overflow: hidden; border: 2px solid #fff; box-shadow: 0 2px 6px rgba(100, 60, 120, .3); background: #fff; }
 .draw-thumb:not(.own) .draw-thumb-img { opacity: .9; }
 .draw-thumb small { font-size: 11px; font-weight: 800; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .draw-msg { min-height: 2.6em; width: 100%; text-align: center; font-weight: 800; color: var(--ink); background: #fff8e6; border-radius: 14px; padding: 6px 10px; display: flex; align-items: center; justify-content: center; }
@@ -122,6 +126,12 @@
 .series-bar i { display: block; height: 100%; background: linear-gradient(90deg, #d4c1f7, #ee86b0); border-radius: 6px; }
 .series-actions { display: flex; flex-direction: column; gap: 6px; flex: none; }
 .series-btn { min-height: 44px; padding: 4px 14px; font-size: 15px; }
+/* 15 套／7 個系列：分頁列固定在上方，系列列在窄螢幕自動換行 */
+.book-tabs { position: sticky; top: 0; z-index: 5; background: var(--cream); padding-top: 2px; }
+.series-row { align-items: flex-start; }
+.series-info { flex: 1 1 130px; }
+.series-actions { flex-direction: row; flex-wrap: wrap; width: 100%; justify-content: flex-end; }
+.series-actions .series-btn { flex: 1 1 110px; }
 .claim-deco { font-size: 96px; line-height: 1; }
 .claim-deco .ficon .fi { height: 1.1em; width: 1.1em; max-width: none; object-fit: contain; }
 

@@ -34,7 +34,10 @@
     isActive() { return !!active; },
     current() { return active ? active.task : null; },
     /** 關閉目前的小遊戲（算放棄） */
-    abort() { if (active) active.api.lose(); },
+    abort() { if (active) active.api.lose({ reason: 'quit' }); }, // 放棄：不算一次遊玩
+    /** 測試用：立刻讓目前的小遊戲成功／失敗（失敗不帶 reason = 真的失敗，算一次遊玩） */
+    winActive(extra) { if (!active) return false; active.api.win(extra); return true; },
+    loseActive(extra) { if (!active) return false; active.api.lose(extra); return true; },
 
     play(task) {
       if (active) active.api.finish(false, { reason: 'replaced' });

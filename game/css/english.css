@@ -1,0 +1,66 @@
+/* =========================================================
+ * english.css — Round 5：英語小測驗（舞台上的小按鈕＋測驗畫面）
+ * ========================================================= */
+
+/* 舞台左下角的小按鈕：在底部按鈕列上方（.scene 本身就在列之上）、妖精與任務追蹤條的下方，不重疊 */
+.english-pill {
+  position: absolute; left: 8px; bottom: 8px; z-index: 350; min-height: 44px; max-width: 46%;
+  display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; padding: 3px 12px 4px;
+  border-radius: 22px; border: 3px solid #fff; background: rgba(255, 247, 234, .95); box-shadow: var(--shadow);
+  font-weight: 800; color: var(--ink); touch-action: manipulation; line-height: 1.15; text-align: left;
+}
+.english-pill:active { transform: translateY(1px); }
+.eng-pill-title { font-size: 13px; white-space: nowrap; }
+.eng-pill-status { font-size: 12px; font-weight: 800; color: #2f8f5b; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.english-pill.locked .eng-pill-status { color: #b9770e; }
+.item-actions.show ~ .english-pill, .is-dragging .english-pill { display: none; } /* 選到家具（動作列）或拖曳時先讓開 */
+.scene-hint { bottom: 58px; }                                                       /* 提示氣泡抬高，不和小按鈕疊在一起 */
+
+/* 測驗畫面 */
+.english-sheet { height: 92%; }
+.english-sheet .sheet-body { display: flex; flex-direction: column; }
+.eng-view { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.eng-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 17px; }
+.eng-dots { display: inline-flex; gap: 6px; }
+.eng-dots i { width: 12px; height: 12px; border-radius: 50%; background: #e4d8ee; border: 2px solid #fff; box-shadow: 0 1px 2px rgba(100, 60, 120, .25); }
+.eng-dots i.done { background: var(--mint); }
+.eng-dots i.cur { background: var(--pink-d); transform: scale(1.25); }
+.eng-daily { align-self: center; padding: 2px 12px; border-radius: 999px; background: #fff8e1; color: #8a5a00; font-size: 13px; font-weight: 800; text-align: center; }
+.eng-daily.capped { background: #e7f3ff; color: #2f5f8a; }
+.eng-partial { margin: 0; font-size: 13px; font-weight: 800; color: #8a5a00; background: #fff3e0; border-radius: 10px; padding: 2px 10px; }
+.eng-type { align-self: flex-start; padding: 2px 12px; border-radius: 999px; background: var(--lilac); color: #fff; font-weight: 800; font-size: 14px; }
+.eng-q { font-size: 24px; font-weight: 800; line-height: 1.35; color: var(--ink); background: #fff; border: 3px solid #f0e2f7; border-radius: 18px; padding: 14px 14px; word-break: break-word; user-select: text; }
+.eng-gap { display: inline-block; min-width: 3.2em; text-align: center; margin: 0 2px; padding: 0 6px; border-radius: 8px; background: #ffe9a8; color: #b9770e; letter-spacing: 1px; }
+.eng-zh { margin: -4px 0 0; font-size: 14px; color: var(--ink-soft); font-weight: 700; }
+.eng-opts { display: flex; flex-direction: column; gap: 8px; }
+.eng-opt {
+  position: relative; min-height: 54px; padding: 8px 14px; border-radius: 16px; border: 3px solid #fff; font-size: 20px; font-weight: 800; text-align: left;
+  background: linear-gradient(#fff, #f0e8fb); box-shadow: 0 3px 0 rgba(150, 100, 170, .3); touch-action: manipulation; word-break: break-word;
+}
+.eng-opt:active:not(:disabled) { transform: translateY(2px); }
+.eng-opt:disabled { opacity: 1; cursor: default; }
+.eng-opt.ok { background: linear-gradient(#d9f7e4, #a8e3c8); border-color: #6fcfa0; color: #14663d; }
+.eng-opt.soft { background: linear-gradient(#ffeccf, #ffd49b); border-color: #ffb866; color: #8a4b00; } /* 答錯：柔和橘色，不是紅色 */
+.eng-spark { position: absolute; right: 10px; top: 8px; animation: bounce .7s 2; }
+.eng-feedback { min-height: 3.2em; font-weight: 800; font-size: 16px; text-align: center; border-radius: 14px; padding: 6px 10px; }
+.eng-feedback:empty { visibility: hidden; }
+.eng-feedback.good { background: #e7fbee; color: #1d7a49; }
+.eng-feedback.gentle { background: #fff3e0; color: #8a4b00; }
+.eng-full { margin-top: 2px; font-size: 14px; font-weight: 700; }
+.eng-next { width: 100%; }
+
+/* 紙屑放在文字後面（不擋點擊），結果文字才讀得清楚 */
+.english-sheet .confetti { z-index: 0; pointer-events: none; opacity: .7; }
+.english-sheet .sheet-head, .english-sheet .sheet-body { position: relative; z-index: 1; }
+
+/* 結果畫面 */
+.eng-result { display: flex; flex-direction: column; align-items: center; gap: 6px; padding-top: 6px; text-align: center; }
+.eng-score { font-family: var(--font-title); font-size: 30px; font-weight: 900; color: var(--pink-d); }
+.eng-stars { font-size: 36px; }
+.eng-tier { margin: 0; font-size: 19px; font-weight: 800; }
+.eng-reward { min-height: 2em; font-weight: 700; color: var(--ink-soft); }
+.eng-rest { margin: 0; font-weight: 700; font-size: 14px; color: var(--ink-soft); }
+.eng-buttons { display: flex; gap: 10px; width: 100%; margin-top: 6px; }
+.eng-buttons .btn { flex: 1; min-height: 50px; }
+
+@media (max-height: 700px) { .eng-q { font-size: 21px; padding: 10px; } .eng-opt { min-height: 48px; font-size: 18px; } }

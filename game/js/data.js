@@ -19,7 +19,7 @@
   /* ---------- 基本設定 ---------- */
   const CONFIG = {
     title: '我的魔法城堡',
-    version: '1.2.0',
+    version: '1.7.0',
     saveKey: 'myMagicCastle.save.v2',
     defaultName: '艾琳',
     nameSuggestions: ['艾琳', '莉亞', '小花', '甜甜', '星語', '朵朵', '安安', '晴晴'],
@@ -309,6 +309,10 @@
     { id: 'deco_series_a', name: '星光水晶噴泉', emoji: '⛲', price: 0, shop: false, rooms: PLAY_ROOMS.map((r) => r.type), size: 1.35 },
     { id: 'deco_series_b', name: '玫瑰花園鞦韆亭', emoji: '🌹', price: 0, shop: false, rooms: PLAY_ROOMS.map((r) => r.type), size: 1.35 },
     { id: 'deco_grand', name: '夢幻旋轉木馬王座', emoji: '🎠', price: 0, shop: false, rooms: PLAY_ROOMS.map((r) => r.type), size: 1.35 },
+    { id: 'deco_series_c', name: '糖果花園涼亭', emoji: '🍭', price: 0, shop: false, rooms: PLAY_ROOMS.map((r) => r.type), size: 1.35 },
+    { id: 'deco_series_d', name: '月光天鵝噴泉', emoji: '🦢', price: 0, shop: false, rooms: PLAY_ROOMS.map((r) => r.type), size: 1.35 },
+    { id: 'deco_series_e', name: '皇家寶石王座', emoji: '💎', price: 0, shop: false, rooms: PLAY_ROOMS.map((r) => r.type), size: 1.35 },
+    { id: 'deco_final', name: '魔法城堡星願水晶塔', emoji: '🔮', price: 0, shop: false, rooms: PLAY_ROOMS.map((r) => r.type), size: 1.35 },
   ];
 
   /* ---------- 衣物：7 類 × 6 款式 × 5 顏色 = 210 件 ----------
@@ -558,16 +562,47 @@
       pieces: ['crown-1-0', 'necklace-1-0', 'earrings-1-0', 'bracelet-1-0'], desc: '隨著華爾滋轉圈圈，玫瑰花瓣輕輕飄落。' },
     { id: 'spring', name: '春花仙子', series: 'B', emoji: '🌸', colors: ['#dcf5d9', '#fde8f0'],
       pieces: ['crown-1-3', 'necklace-4-3', 'earrings-3-3', 'bracelet-2-3'], desc: '春天的花朵都來打招呼，帶來滿滿的好心情。' },
+    // ---- Round 5：再 10 套（C 童話花園／D 月夜幻想／E 皇家璀璨）----
+    { id: 'sakura', name: '櫻花公主', series: 'C', emoji: '🌸', colors: ['#fde0ea', '#f8c9dc'],
+      pieces: ['crown-3-0', 'necklace-3-0', 'earrings-3-0', 'bracelet-2-0'], desc: '粉粉的櫻花瓣跟著裙襬一起飄，像春天在跳舞。' },
+    { id: 'forest', name: '森林精靈', series: 'C', emoji: '🍄', colors: ['#d9f1d3', '#bfe3c0'],
+      pieces: ['crown-2-3', 'necklace-5-3', 'earrings-5-3', 'bracelet-4-3'], desc: '綠葉、小蘑菇和螢火蟲，都是森林送給妳的禮物。' },
+    { id: 'candy', name: '蜜糖馬卡龍', series: 'C', emoji: '🍬', colors: ['#fde3ef', '#e6e3fb'],
+      pieces: ['crown-4-0', 'necklace-1-3', 'earrings-4-3', 'bracelet-1-3'], desc: '一層一層的粉彩小蛋糕裙，甜甜的好可愛。' },
+    { id: 'swan', name: '月光天鵝', series: 'D', emoji: '🦢', colors: ['#f1ecfb', '#dcd3f2'],
+      pieces: ['crown-0-2', 'necklace-0-2', 'earrings-3-2', 'bracelet-3-2'], desc: '羽毛般的輕紗在月光下閃閃發亮，優雅得像天鵝。' },
+    { id: 'aurora', name: '極光仙子', series: 'D', emoji: '🌌', colors: ['#cdeee8', '#d9cdf3'],
+      pieces: ['crown-5-2', 'necklace-5-2', 'earrings-0-2', 'bracelet-2-2'], desc: '綠色、紫色、粉色的極光在裙子上輕輕飄動。' },
+    { id: 'mermaid', name: '人魚公主', series: 'D', emoji: '🧜‍♀️', colors: ['#c9e6f7', '#b6dcee'],
+      pieces: ['crown-4-1', 'necklace-2-1', 'earrings-2-1', 'bracelet-3-1'], desc: '藍寶石亮片和貝殼，是大海送給公主的禮物。' },
+    { id: 'gold', name: '黃金黎明', series: 'E', emoji: '👑', colors: ['#fbeec4', '#f3dc9c'],
+      pieces: ['crown-3-4', 'necklace-2-4', 'earrings-2-4', 'bracelet-5-4'], desc: '像清晨第一道金色陽光，溫暖又閃耀。' },
+    { id: 'amethyst', name: '紫晶皇后', series: 'E', emoji: '💜', colors: ['#e3d3f3', '#cdb6e6'],
+      pieces: ['crown-3-2', 'necklace-1-2', 'earrings-1-2', 'bracelet-1-2'], desc: '紫色絲絨配上紫水晶，高貴又神祕。' },
+    { id: 'phoenix', name: '鳳凰烈焰', series: 'E', emoji: '🔥', colors: ['#fcd5c4', '#f9e0a8'],
+      pieces: ['crown-4-4', 'necklace-0-4', 'earrings-5-4', 'bracelet-0-4'], desc: '紅色到金色的羽毛一層一層，像火焰在跳舞。' },
+    { id: 'rainbow', name: '彩虹寶石', series: 'E', emoji: '🌈', colors: ['#f6e4f4', '#dff0fb'],
+      pieces: ['crown-2-0', 'necklace-4-0', 'earrings-4-0', 'bracelet-5-0'], desc: '七彩的寶石閃出一道道小彩虹，開心極了。' },
   ];
   /* 系列收藏：集滿該系列的套裝，可領一次裝飾（deco_*，加入家具收納箱，可放進任何房間） */
   const SERIES = {
     A: { id: 'A', name: '夜與水之歌', sets: ['starlight', 'pearl', 'snow'], deco: 'deco_series_a', decoName: '星光水晶噴泉' },
     B: { id: 'B', name: '花之詩', sets: ['rose', 'spring'], deco: 'deco_series_b', decoName: '玫瑰花園鞦韆亭' },
-    GRAND: { id: 'GRAND', name: '全套收藏家', sets: ['starlight', 'pearl', 'snow', 'rose', 'spring'], deco: 'deco_grand', decoName: '夢幻旋轉木馬王座' },
+    C: { id: 'C', name: '童話花園', sets: ['sakura', 'forest', 'candy'], deco: 'deco_series_c', decoName: '糖果花園涼亭' },
+    D: { id: 'D', name: '月夜幻想', sets: ['swan', 'aurora', 'mermaid'], deco: 'deco_series_d', decoName: '月光天鵝噴泉' },
+    E: { id: 'E', name: '皇家璀璨', sets: ['gold', 'amethyst', 'phoenix', 'rainbow'], deco: 'deco_series_e', decoName: '皇家寶石王座' },
+    GRAND: { id: 'GRAND', name: '全套收藏家', sets: ['starlight', 'pearl', 'snow', 'rose', 'spring'], deco: 'deco_grand', decoName: '夢幻旋轉木馬王座' }, // 原本的 5 套
+    FINAL: { id: 'FINAL', name: '傳說收藏家', sets: [], deco: 'deco_final', decoName: '魔法城堡星願水晶塔' }, // sets 在下面補成「全部 15 套」
   };
+  SERIES.FINAL.sets = SETS.map((s) => s.id);
+  // 魔法鐘點／冷卻（Round 5）：每個小遊戲玩 plays 次後休息 lockMs
+  const COOLDOWN_CONFIG = { plays: 5, lockMs: 5 * 60 * 1000 };
+  // 英語小測驗（每個房間各一個，冷卻 key = "eng:<roomId>"）：每題答對 8 金幣，5 題全對 40 金幣
+  // dailyGoldCap：所有房間共用，每個台北（UTC+8）日曆日最多 300 金幣
+  const ENGLISH_CONFIG = { questions: 5, goldPerCorrect: 8, plays: 5, lockMs: 300000, dailyGoldCap: 300 };
   const SETS_CONFIG = {
     ticketEvery: 3,        // 每完成 3 個任務得 1 張抽獎券
-    drawCost: 120,         // 每抽一次的金幣（另外要 1 張券）
+    drawCost: 200,         // 每抽一次的金幣（另外要 1 張券）
     setChance: 0.25,       // 抽到套裝的機率
     pity: 5,               // 保底：連續沒中 4 次，第 5 次必中
     consolationGold: 30,   // 安慰獎金幣（另外 1 個小物）
@@ -617,7 +652,7 @@
     tasksByFairy: FAIRIES.reduce((m, f) => { m[f.id] = TASKS.filter((t) => t.fairy === f.id); return m; }, {}),
     fairiesByRoom: ROOMS.reduce((m, r) => { m[r.id] = FAIRIES.filter((f) => f.room === r.id); return m; }, {}),
     furnitureByRoom: PLAY_ROOMS.reduce((m, r) => { m[r.id] = FURNITURE.filter((f) => f.shop !== false && f.rooms.indexOf(r.type) >= 0); return m; }, {}),
-    SETS, SERIES, SETS_CONFIG, KEEPSAKES,
+    SETS, SERIES, SETS_CONFIG, KEEPSAKES, COOLDOWN_CONFIG, ENGLISH_CONFIG,
     setById: indexBy(SETS),
     keepsakeById: indexBy(KEEPSAKES),
   };

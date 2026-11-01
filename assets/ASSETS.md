@@ -245,3 +245,18 @@ manifest 新 key：`sets`（cards / silhouettes / ball_bg）、`setui`、`keepsa
 | keepsake/kp_*.png | 160x160 透明 | 16 件安慰獎小物：ribbon hairpin charm candy_jar dust_bag clover music_box bunny shell snow_globe pressed_flower gloves perfume comb letter teacup |
 | furniture/deco_series_a.png | 256x256 | 星光水晶噴泉（系列 A 獎勵）；deco_series_b 玫瑰花園鞦韆亭（系列 B）；deco_grand 夢幻旋轉木馬王座（全套獎勵） |
 原始拼圖：sheets/setui_main.jpg / setui_keepsake.jpg / setui_decor.jpg；切圖：`python3 tools/slice_sheets.py setui`。
+
+
+## Round 5 — 10 新套裝 / 4 新系列裝飾 / 英語測驗（全部 GenerateImage 插畫，風格同 R4）
+manifest：`sets.cards` / `sets.silhouettes` 各新增 10 個 id；`furniture` 新增 4 件 `deco_*`；`sheets_raw` 新增 setui_decor2.jpg。
+| 路徑 | 尺寸 | 說明 |
+|---|---|---|
+| sets/card_<id>.jpg | 864x1152 | 新增 10 套（同一位公主、同姿勢、不含皇冠/項鍊/耳環/手環，由遊戲疊加首飾）。swan 月光天鵝、gold 黃金黎明、amethyst 紫晶皇后、phoenix 鳳凰烈焰、mermaid 人魚公主、rainbow 彩虹寶石、sakura 櫻花公主、forest 森林精靈、candy 蜜糖馬卡龍、aurora 極光仙子。其中 swan/gold/amethyst/phoenix/mermaid/rainbow/aurora 為「華麗款」（多層次、長裙襬、寶石、亮片） |
+| sets/sil_<id>.jpg | 864x1152 | 對應 10 張繪製的神祕剪影（外輪廓依各自禮服：拖尾、羽毛、魚尾裙擺等；未擁有時顯示） |
+| sets/raw/*.jpg | 原圖 | 原始生成圖備份（card_<id>、sil_<id>） |
+| furniture/deco_series_c.png | 256x256 透明 | 糖果花園涼亭（系列 C 獎勵） |
+| furniture/deco_series_d.png | 256x256 透明 | 月光天鵝噴泉（系列 D 獎勵） |
+| furniture/deco_series_e.png | 256x256 透明 | 皇家寶石王座（系列 E 獎勵） |
+| furniture/deco_final.png | 256x256 透明 | 魔法城堡星願水晶塔（15 套全收集獎勵） |
+原始拼圖：sheets/setui_decor2.jpg（已把拼圖間白色分隔線補成底色）、原圖 sheets/raw_decor2_original.jpg；切圖：`python3 tools/slice_sheets.py decor2`。
+英語題庫不是圖片：`game/js/quizbank.js`（由 `tools/build_quizbank.py` 產生並檢查；docs 內有副本）。

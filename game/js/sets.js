@@ -25,7 +25,7 @@
 
   /** 抽獎檢查失敗時的友善訊息 */
   function messageFor(chk) {
-    if (chk.reason === 'all') return '全部 5 套都收集完成啦，太厲害了！';
+    if (chk.reason === 'all') return `全部 ${D.SETS.length} 套都收集完成啦，太厲害了！`;
     if (chk.reason === 'tickets') return `還沒有抽獎券喔～再完成 ${chk.need} 個任務就會有一張！`;
     if (chk.reason === 'gold') return `金幣還差 ${chk.short} 枚～先去賺一些吧！`;
     return '';
@@ -455,8 +455,9 @@
     const thumbs = h('div', { class: 'draw-thumbs' });
     const msg = h('div', { class: 'draw-msg', 'data-testid': 'draw-msg', role: 'status' });
     const goBtn = h('button', { class: 'btn btn-primary btn-big draw-go', 'data-action': 'draw-go', onClick: go }, UI.label('🎁 抽！'));
-    const machine = h('div', { class: 'draw-machine' }, sIcon('draw_machine', '🎰', 120));
+    const machine = h('div', { class: 'draw-machine' }, sIcon('draw_machine', '🎰', 84));
 
+    // 上面（可捲動）：機器、券／價格／金幣、保底文字、縮圖；下面固定在抽獎畫面底部：訊息與按鈕，所以「抽！」永遠看得到
     UI.append(sh.body, [
       machine,
       h('div', { class: 'draw-chips' },
@@ -465,14 +466,15 @@
         h('span', { class: 'chip draw-chip' }, '現有 ', UI.uiIcon('🪙', 18), ' ', goldNow)),
       pity,
       thumbs,
+      h('p', { class: 'draw-note' }, `每完成 ${SC.ticketEvery} 個任務得 1 張抽獎券；用金幣和抽獎券抽套裝。`),
+    ]);
+    sh.el.appendChild(h('div', { class: 'draw-footer' },
       msg,
       h('div', { class: 'draw-buttons' },
         goBtn,
         h('div', { class: 'draw-row' },
           h('button', { class: 'btn btn-soft', 'data-action': 'draw-back', onClick: () => { sh.close(); openHub(); } }, UI.label('◀ 返回')),
-          h('button', { class: 'btn btn-soft', 'data-action': 'draw-close', onClick: () => sh.close() }, UI.label('關閉')))),
-      h('p', { class: 'draw-note' }, `每完成 ${SC.ticketEvery} 個任務得 1 張抽獎券；用金幣和抽獎券抽套裝。`),
-    ]);
+          h('button', { class: 'btn btn-soft', 'data-action': 'draw-close', onClick: () => sh.close() }, UI.label('關閉'))))));
 
     function render() {
       tickets.textContent = '×' + State.tickets();

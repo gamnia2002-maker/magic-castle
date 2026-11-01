@@ -422,3 +422,12 @@
 /* CSS 偽元素圖示：只有 manifest 有圖才改用圖片（main.js applyCssIcons 設定 html 的 class 與變數） */
 .has-ui-check .swatch.worn::after { content: ""; background: var(--ui-check-badge) center / contain no-repeat; width: 24px; height: 24px; top: -8px; right: -6px; border-radius: 0; }
 .has-ui-burst .room-celebrate::after { content: ""; background: var(--ui-burst) center / 140px no-repeat; }
+
+/* Round 5：任務列的按鈕區與冷卻文字 */
+.task-act { flex: none; display: flex; align-items: center; }
+.task-act .btn:disabled { min-width: 108px; }
+.cd-info { color: #a0750a; font-weight: 700; }
+.cd-info:empty { display: none; }
+.cd-modal .cd-body { font-weight: 700; font-size: 17px; }
+.cd-modal .cd-body b { font-size: 24px; color: var(--pink-d); font-variant-numeric: tabular-nums; }
+.cd-modal .cd-sub { color: var(--ink-soft); font-size: 14px; }

@@ -41,10 +41,13 @@
           h('p', { class: 'speech' }, `「${line}」`),
           list),
       });
+      const painters = [];
       (D.tasksByFairy[fairyId] || []).forEach((t) => {
         const st = State.taskStatus(t.id);
         const info = D.TASK_TYPES[t.type];
-        const rec = State.get().tasks[t.id];
+        const cdKey = t.type === 'fetch' ? null : 'task:' + t.id; // 取物送物不是小遊戲，不受冷卻限制
+        const cdInfo = h('small', { class: 'cd-info' });
+        const act = h('div', { class: 'task-act' });
         const row = h('div', { class: 'task-row ' + st, dataset: { task: t.id } },
           h('div', { class: 'task-ico' }, UI.taskIcon(t.type, 40)),
           h('div', { class: 'task-main' },
@@ -52,26 +55,66 @@
             h('small', null, st === 'locked' ? [UI.uiIcon('🔒', 14), ' 先完成前一個任務'] : t.desc),
             h('small', { class: 'task-reward' }, st === 'done'
               ? [UI.uiIcon('✅', 14), ` 已完成（再玩 +${D.CONFIG.replayGold}`, UI.uiIcon('🪙', 14), '）']
-              : ['獎勵 ', UI.uiIcon('🪙', 14), ` ${t.reward}　${info.name}`])),
-          st === 'locked' ? null
-            : h('button', {
+              : ['獎勵 ', UI.uiIcon('🪙', 14), ` ${t.reward}　${info.name}`]),
+            cdInfo),
+          act);
+        list.appendChild(row);
+        if (st === 'locked') return;
+        // 按鈕與冷卻文字：狀態（休息中／剩餘次數）改變才重畫，所以每秒更新也不會干擾點擊
+        let sig = null;
+        const maxPlays = D.COOLDOWN_CONFIG.plays;
+        painters.push(() => {
+          const left = cdKey ? State.cooldownLeft(cdKey) : 0;
+          const used = cdKey ? maxPlays - State.cooldownPlaysLeft(cdKey) : 0;
+          const s = left > 0 ? 'L' + Math.ceil(left / 1000) : 'F' + used;
+          if (s === sig) return;
+          sig = s;
+          clear(act); clear(cdInfo);
+          if (left > 0) {
+            UI.append(cdInfo, [UI.uiIcon('🔒', 14), ' 休息中 ', h('b', { 'data-testid': 'cd-left-' + t.id }, PG.Cooldown.fmt(left))]);
+            act.appendChild(h('button', { class: 'btn btn-soft', 'data-action': 'start-task', 'data-testid': 'cd-btn-' + t.id, disabled: true },
+              '休息中 ' + PG.Cooldown.fmt(left)));
+          } else {
+            if (used > 0) cdInfo.appendChild(h('span', { 'data-testid': 'cd-plays-' + t.id }, `還能玩 ${maxPlays - used} 次`));
+            act.appendChild(h('button', {
               class: 'btn ' + (st === 'done' ? 'btn-soft' : 'btn-primary'),
-              'data-action': 'start-task',
+              'data-action': 'start-task', 'data-testid': 'cd-btn-' + t.id,
               onClick: () => { m.close(); Tasks.start(t.id); },
             }, st === 'done' ? '再玩' : '接任務'));
-        void rec;
-        list.appendChild(row);
+          }
+        });
       });
+      painters.forEach((p) => p());
+      // 共用的 1 秒計時器：對話框關掉就自動取消訂閱
+      if (painters.length) {
+        PG.Cooldown.subscribe(() => {
+          if (m.closed || !list.isConnected) return false;
+          painters.forEach((p) => p());
+          return true;
+        });
+      }
     },
 
     /** 開始任務（hook 與 UI 共用） */
     start(taskId) {
       const t = D.taskById[taskId];
       if (!t || !State.has()) return Promise.resolve({ success: false });
-      if (PG.Minigames.isActive()) return Promise.resolve({ success: false });
+      if (PG.Minigames.isActive() || (PG.English && PG.English.isOpen())) return Promise.resolve({ success: false });
       if (t.type === 'fetch') return Tasks.startFetch(t);
+      // 冷卻：休息中不能玩（友善提示＋即時倒數）
+      const key = 'task:' + t.id;
+      if (State.cooldownLeft(key) > 0) {
+        PG.Cooldown.lockModal(key);
+        return Promise.resolve({ success: false, locked: true });
+      }
       return PG.Minigames.play(t).then((res) => {
-        if (res && res.success) return Tasks.finish(t).then(() => res);
+        res = res || { success: false };
+        // 放棄（✕）或被取代不算一次遊玩；勝利或真的失敗才算，而且在慶祝視窗之前就先記錄並存檔
+        const abandoned = res.reason === 'quit' || res.reason === 'replaced';
+        const cd = abandoned ? null : State.countPlay(key);
+        const restToast = () => { if (cd && cd.locked) UI.toast(`這個小遊戲要休息 ${Math.round(D.COOLDOWN_CONFIG.lockMs / 60000)} 分鐘囉～去玩玩別的吧！`, 3000); };
+        if (res.success) return Tasks.finish(t).then(() => { restToast(); return res; });
+        restToast();
         return res;
       });
     },

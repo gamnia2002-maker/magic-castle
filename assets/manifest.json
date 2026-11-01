@@ -90,7 +90,11 @@
   "r_wardrobe": "furniture/r_wardrobe.png",
   "deco_series_a": "furniture/deco_series_a.png",
   "deco_series_b": "furniture/deco_series_b.png",
-  "deco_grand": "furniture/deco_grand.png"
+  "deco_grand": "furniture/deco_grand.png",
+  "deco_series_c": "furniture/deco_series_c.png",
+  "deco_series_d": "furniture/deco_series_d.png",
+  "deco_series_e": "furniture/deco_series_e.png",
+  "deco_final": "furniture/deco_final.png"
  },
  "icons": {
   "acorn": "icons/acorn.png",
@@ -213,7 +217,9 @@
   "sheets/ui_tomato_v2.jpg",
   "sheets/setui_main.jpg",
   "sheets/setui_keepsake.jpg",
-  "sheets/setui_decor.jpg"
+  "sheets/setui_decor.jpg",
+  "sheets/setui_decor2.jpg",
+  "sheets/raw_decor2_original.jpg"
  ],
  "ui": {
   "ui_nav_shop": "ui/ui_nav_shop.png",
@@ -367,14 +373,34 @@
    "rose": "sets/card_rose.jpg",
    "pearl": "sets/card_pearl.jpg",
    "snow": "sets/card_snow.jpg",
-   "spring": "sets/card_spring.jpg"
+   "spring": "sets/card_spring.jpg",
+   "swan": "sets/card_swan.jpg",
+   "gold": "sets/card_gold.jpg",
+   "amethyst": "sets/card_amethyst.jpg",
+   "phoenix": "sets/card_phoenix.jpg",
+   "mermaid": "sets/card_mermaid.jpg",
+   "rainbow": "sets/card_rainbow.jpg",
+   "sakura": "sets/card_sakura.jpg",
+   "forest": "sets/card_forest.jpg",
+   "candy": "sets/card_candy.jpg",
+   "aurora": "sets/card_aurora.jpg"
   },
   "silhouettes": {
    "starlight": "sets/sil_starlight.jpg",
    "rose": "sets/sil_rose.jpg",
    "pearl": "sets/sil_pearl.jpg",
    "snow": "sets/sil_snow.jpg",
-   "spring": "sets/sil_spring.jpg"
+   "spring": "sets/sil_spring.jpg",
+   "swan": "sets/sil_swan.jpg",
+   "gold": "sets/sil_gold.jpg",
+   "amethyst": "sets/sil_amethyst.jpg",
+   "phoenix": "sets/sil_phoenix.jpg",
+   "mermaid": "sets/sil_mermaid.jpg",
+   "rainbow": "sets/sil_rainbow.jpg",
+   "sakura": "sets/sil_sakura.jpg",
+   "forest": "sets/sil_forest.jpg",
+   "candy": "sets/sil_candy.jpg",
+   "aurora": "sets/sil_aurora.jpg"
   },
   "ball_bg": "sets/ball_bg.jpg"
  },

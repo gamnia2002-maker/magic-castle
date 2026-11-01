@@ -171,6 +171,7 @@
   function boot() {
     PG.HUD.mount($('#hud'));
     PG.Castle.mount($('#scene'));
+    PG.English.mountPill(); // 每個房間舞台上的「英語小測驗」小按鈕（必須在 Castle.mount 之後）
     buildDock();
     PG.Assets.load();
     PG.bus.on('assets', () => {
@@ -267,6 +268,26 @@
     openBall() { ensureGame(); return PG.Sets.openBall(); },
     claimSeries(key) { ensureGame(); return State.claimSeries(key); },
     giveCompletions(n) { ensureGame(); return State.giveCompletions(n == null ? 1 : n); },
+    /* ----- Round 5：英語小測驗 ----- */
+    openEnglish() { ensureGame(); return PG.English.open(State.get().room); },
+    getEnglish: () => PG.English.state(),
+    englishForce(ids) { PG.English.force(ids); return true; },
+    getEnglishDaily() { ensureGame(); const info = State.englishDailyInfo(); return Object.assign({ storedDate: State.get().englishDaily.date }, info); },
+    setEnglishDaily(v) { ensureGame(); return State.setEnglishDaily(v); },
+    taipeiDate: () => State.taipeiDate(),
+    englishAnswerOk: () => PG.English.answerOk(),
+    englishAnswerWrong: () => PG.English.answerWrong(),
+    englishNext() { PG.English.next(); return PG.English.quiz(); },
+    getQuiz: () => PG.English.quiz(),
+
+    /* ----- Round 5：小遊戲冷卻 ----- */
+    advanceTime(ms) { return State.advanceTime(ms); },
+    getCooldowns: () => (State.has() ? JSON.parse(JSON.stringify(State.get().cooldown)) : null),
+    setCooldown(key, rec) { ensureGame(); return State.setCooldown(key, rec); },
+    cooldownLeft: (key) => (State.has() ? State.cooldownLeft(key) : 0),
+    playTask(taskId) { ensureGame(); return PG.Tasks.start(taskId); }, // 和 startTask 相同，會套用冷卻
+    winMinigame() { return PG.Minigames.winActive(); },
+    loseMinigame() { return PG.Minigames.loseActive(); },
     closeAll: () => UI.closeAll(),
     reloadAssets: () => PG.Assets.load(),
     data: D,

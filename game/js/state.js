@@ -216,7 +216,7 @@
   function freshSets() {
     return {
       owned: [], tickets: 0, completions: 0, pityMisses: 0, draws: 0,
-      keepsakes: {}, seriesClaimed: { A: false, B: false, GRAND: false },
+      keepsakes: {}, seriesClaimed: Object.keys(D.SERIES).reduce((m, k) => { m[k] = false; return m; }, {}),
       ballsAttended: 0, ballBest: 0, ballStars: {}, ballLast: null,
     };
   }
@@ -238,6 +238,9 @@
       fetch: null,            // 取物送物進行中（第 2 階段使用）
       clothes: { owned: C.startClothes.slice(), worn: Object.assign({}, C.startWorn, { set: null }) },
       sets: freshSets(),
+      english: { recent: [], played: 0, correctTotal: 0, goldTotal: 0 }, // Round 5：英語小測驗統計與最近出過的題目
+      englishDaily: { date: '', earned: 0 },  // 英語小測驗每日金幣上限（台北日期；跨日自動歸零）
+      cooldown: {},           // Round 5：小遊戲冷卻 { "task:<id>" | "eng:<roomId>": { plays, lockUntil(epoch ms) } }
       wizard: { done: {}, lastAt: 0 },
       createdAt: Date.now(),
       savedAt: 0,
@@ -274,6 +277,35 @@
     if (isObj(r.ballStars)) Object.keys(r.ballStars).forEach((k) => { if (D.setById[k] && r.ballStars[k]) base.ballStars[k] = true; });
     base.ballLast = isObj(r.ballLast) ? r.ballLast : null;
     return base;
+  }
+
+  /** 英語小測驗資料：缺漏或壞掉 → 預設 */
+  function sanitizeEnglish(r) {
+    const out = { recent: [], played: 0, correctTotal: 0, goldTotal: 0 };
+    if (!isObj(r)) return out;
+    if (Array.isArray(r.recent)) out.recent = r.recent.filter((x) => typeof x === 'string').slice(-15);
+    ['played', 'correctTotal', 'goldTotal'].forEach((k) => { out[k] = Math.max(0, Math.floor(num(r[k], 0))); });
+    return out;
+  }
+
+  /** 英語每日金幣：日期必須是 YYYY-MM-DD，earned 必須是有限數字，否則回預設 */
+  function sanitizeEnglishDaily(r) {
+    const out = { date: '', earned: 0 };
+    if (!isObj(r)) return out;
+    if (typeof r.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.date)) out.date = r.date;
+    out.earned = Math.max(0, Math.floor(num(r.earned, 0)));
+    return out;
+  }
+
+  /** 冷卻資料：只保留格式正確的 key；舊存檔沒有 cooldown → 空物件 */
+  function sanitizeCooldown(r) {
+    const out = {};
+    if (!isObj(r)) return out;
+    Object.keys(r).forEach((k) => {
+      if (!/^(task|eng):/.test(k) || !isObj(r[k])) return;
+      out[k] = { plays: clamp(Math.floor(num(r[k].plays, 0)), 0, 99), lockUntil: Math.max(0, num(r[k].lockUntil, 0)) };
+    });
+    return out;
   }
 
   /** 讀入的存檔一律經過檢查，壞掉或舊版欄位不會讓遊戲壞掉 */
@@ -320,6 +352,9 @@
     }
     if (isObj(raw.fetch) && D.taskById[raw.fetch.taskId]) s.fetch = Object.assign({}, raw.fetch);
     s.sets = sanitizeSets(raw.sets, s);
+    s.cooldown = sanitizeCooldown(raw.cooldown);
+    s.english = sanitizeEnglish(raw.english);
+    s.englishDaily = sanitizeEnglishDaily(raw.englishDaily);
 
     if (isObj(raw.clothes)) {
       const owned = Array.isArray(raw.clothes.owned) ? raw.clothes.owned.filter((id) => D.clothingById[id]) : [];
@@ -801,6 +836,75 @@
     /** 測試用：加任務完成次數（走一般的券／邀請函邏輯） */
     giveCompletions(n) { const r = State.addCompletion(n); changed('completions'); return r; },
 
+    /* ----- Round 5：小遊戲冷卻（時間一律用 State.now()，lockUntil 存絕對時間所以重新載入也算）----- */
+    now() { return Date.now() + timeOffset; },
+    /** 測試用：把時鐘往前撥 ms 毫秒（不存檔），並立刻觸發一次計時更新 */
+    advanceTime(ms) { timeOffset += num(ms, 0); bus.emit('tick'); return State.now(); },
+    cooldownCfg(key) {
+      const en = D.ENGLISH_CONFIG;
+      if (en && String(key).indexOf('eng:') === 0) return { plays: en.plays, lockMs: en.lockMs };
+      return { plays: D.COOLDOWN_CONFIG.plays, lockMs: D.COOLDOWN_CONFIG.lockMs };
+    },
+    /** 取得（並整理）某個 key 的紀錄：鎖定到期 → 重置；lockUntil 超過 lockMs（時鐘被改）→ 夾回 lockMs */
+    cooldownRec(key) {
+      const rec = state.cooldown[key];
+      if (!rec) return { plays: 0, lockUntil: 0 };
+      const cfg = State.cooldownCfg(key);
+      const now = State.now();
+      if (rec.lockUntil && now >= rec.lockUntil) { delete state.cooldown[key]; return { plays: 0, lockUntil: 0 }; }
+      if (rec.plays >= cfg.plays && !rec.lockUntil) rec.lockUntil = now + cfg.lockMs;
+      if (rec.lockUntil && rec.lockUntil - now > cfg.lockMs) rec.lockUntil = now + cfg.lockMs;
+      return rec;
+    },
+    cooldownLeft(key) { const r = State.cooldownRec(key); return r.lockUntil ? Math.max(0, r.lockUntil - State.now()) : 0; },
+    cooldownPlaysLeft(key) { return Math.max(0, State.cooldownCfg(key).plays - State.cooldownRec(key).plays); },
+    /** 算 1 次遊玩；滿 plays 次就鎖定 lockMs。立刻存檔（重新載入躲不掉）。回傳 { plays, locked, lockUntil, left } */
+    countPlay(key) {
+      const cfg = State.cooldownCfg(key);
+      State.cooldownRec(key); // 先整理過期的
+      const rec = state.cooldown[key] || (state.cooldown[key] = { plays: 0, lockUntil: 0 });
+      rec.plays = Math.min(cfg.plays, rec.plays + 1);
+      if (rec.plays >= cfg.plays) rec.lockUntil = State.now() + cfg.lockMs;
+      changed('cooldown');
+      State.save();
+      return { plays: rec.plays, locked: rec.lockUntil > 0, lockUntil: rec.lockUntil, left: cfg.plays - rec.plays };
+    },
+    /** 測試用：直接寫入某個 key 的紀錄 */
+    setCooldown(key, rec) {
+      rec = rec || {};
+      state.cooldown[key] = { plays: clamp(Math.floor(num(rec.plays, 0)), 0, 99), lockUntil: Math.max(0, num(rec.lockUntil, 0)) };
+      changed('cooldown');
+      return state.cooldown[key];
+    },
+
+    /* ----- 英語小測驗每日金幣上限（台北時間 UTC+8 的日曆日）----- */
+    taipeiDate() { return new Date(State.now() + 8 * 3600 * 1000).toISOString().slice(0, 10); },
+    /** { cap, earned, left, date }；先檢查跨日：存的日期不是今天（台北）就歸零 */
+    englishDailyInfo() {
+      const cap = D.ENGLISH_CONFIG.dailyGoldCap;
+      const today = State.taipeiDate();
+      if (!isObj(state.englishDaily)) state.englishDaily = { date: '', earned: 0 };
+      if (state.englishDaily.date !== today) state.englishDaily = { date: today, earned: 0 };
+      const earned = clamp(Math.floor(num(state.englishDaily.earned, 0)), 0, cap);
+      state.englishDaily.earned = earned;
+      return { cap, earned, left: cap - earned, date: today };
+    },
+    /** 記錄今天已領的英語金幣（不超過上限），回傳實際記下的數量 */
+    englishDailyAdd(n) {
+      const info = State.englishDailyInfo();
+      const add = clamp(Math.floor(num(n, 0)), 0, info.left);
+      state.englishDaily.earned = info.earned + add;
+      return add;
+    },
+    /** 測試用：直接寫入原始欄位（date 省略 = 今天的台北日期）並存檔 */
+    setEnglishDaily(v) {
+      v = isObj(v) ? v : {};
+      state.englishDaily = { date: typeof v.date === 'string' ? v.date : State.taipeiDate(), earned: Math.max(0, Math.floor(num(v.earned, 0))) };
+      changed('english');
+      State.save();
+      return state.englishDaily;
+    },
+
     /* ----- 舞會時間 ----- */
     /** 測試用：強制所有評審的個人加減分（0 / 3 / -3…）；null = 回到隨機 */
     setBallJitter(n) { ballJitterForce = (n == null || isNaN(Number(n))) ? null : Number(n); return ballJitterForce; },
@@ -874,6 +978,7 @@
     },
   };
   let ballJitterForce = null;
+  let timeOffset = 0; // 測試用時間偏移（不存檔）
   let forceQueue = [];
 
   /** 發獎勵（不觸發 changed，由呼叫端觸發）。回傳實際獲得的內容 */
