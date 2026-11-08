@@ -455,6 +455,7 @@
         got: res.reward,
         button: '太棒了！',
       });
+      if (PG.Pets) await PG.Pets.afterRoom(res); // 第一次完成房間 → 領養寵物；之後 → 寵物收到新衣服
       if (res.grand && PG.Ending) await PG.Ending.play(res.grand);
     } finally {
       checking = false;

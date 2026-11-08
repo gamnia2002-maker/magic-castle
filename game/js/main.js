@@ -110,6 +110,7 @@
     PG.Castle.renderStage();
     PG.Tasks.renderTracker();
     setTimeout(() => PG.Wizard.check(false), 600);
+    setTimeout(() => PG.Pets.checkRecovery(), 800); // 還沒領養卻已完成過房間 → 補顯示領養視窗
   }
 
   function buildDock() {
@@ -172,6 +173,7 @@
     PG.HUD.mount($('#hud'));
     PG.Castle.mount($('#scene'));
     PG.English.mountPill(); // 每個房間舞台上的「英語小測驗」小按鈕（必須在 Castle.mount 之後）
+    PG.Visitor.mount();     // 來訪公主按鈕（放在英語小按鈕的正上方；要在 mountPill 之後）
     buildDock();
     PG.Assets.load();
     PG.bus.on('assets', () => {
@@ -244,6 +246,7 @@
       if (!res) return null;
       State.save();
       await UI.celebrate({ emoji: '🏆', title: `${res.room.name} 布置完成！`, got: res.reward });
+      await PG.Pets.afterRoom(res);
       if (res.grand) await PG.Ending.play(res.grand);
       return res;
     },
@@ -268,6 +271,27 @@
     openBall() { ensureGame(); return PG.Sets.openBall(); },
     claimSeries(key) { ensureGame(); return State.claimSeries(key); },
     giveCompletions(n) { ensureGame(); return State.giveCompletions(n == null ? 1 : n); },
+    /* ----- v1.8：寵物 ----- */
+    getPet: () => (State.has() ? JSON.parse(JSON.stringify(State.get().pet)) : null),
+    adoptPet(sp) { ensureGame(); return State.petAdopt(sp == null ? 'random' : sp); }, // 不開視窗；已有寵物 → 回傳現有物種
+    setPet(obj) { ensureGame(); return JSON.parse(JSON.stringify(State.setPet(obj))); },
+    givePetClothes(id) { ensureGame(); return State.petGiftRoom(id); },            // 完成房間的寵物禮物邏輯
+    grantPetSet(id) { ensureGame(); return State.petGrantMystery(id); },           // 贏撲克牌的神秘禮服邏輯
+    dressPet(id) { ensureGame(); return State.petDress(id == null ? null : id); },
+    openPetSheet() { ensureGame(); return PG.Pets.openDress(); },
+    openAdopt() { ensureGame(); return PG.Pets.openAdopt(); },
+
+    /* ----- v1.8：來訪公主與撲克牌 ----- */
+    getVisitor: () => (State.has() ? JSON.parse(JSON.stringify(State.get().visitor)) : null),
+    setVisitor(obj) { ensureGame(); return JSON.parse(JSON.stringify(State.setVisitor(obj))); },
+    forceVisit(id) { ensureGame(); return JSON.parse(JSON.stringify(State.visitorSpawn(id || null, State.get().room))); }, // 忽略機率與冷卻，馬上讓公主來訪
+    setVisitChance(x) { return PG.Visitor.setChance(x); },                                                                 // null = 回到 PET_CONFIG.visitChance
+    openVisitor() { ensureGame(); return PG.Visitor.open(); },       // 顯示房間底部的大立繪（回傳 visitorStage() 的資訊）
+    visitorStage: () => PG.Visitor.stage(),                           // { shown, mode:'ask'|'goodbye'|null, id, text }
+    forcePoker(pairs) { PG.Visitor.force(pairs); return true; },                                                           // [[我的點數, 她的點數], …]
+    pokerDraw: () => PG.Visitor.draw(),                                                                                    // = 按「抽牌」
+    getPoker: () => PG.Visitor.poker(),
+
     /* ----- Round 5：英語小測驗 ----- */
     openEnglish() { ensureGame(); return PG.English.open(State.get().room); },
     getEnglish: () => PG.English.state(),

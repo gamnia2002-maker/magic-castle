@@ -19,7 +19,6 @@
   };
 
   /* ---------------- 小工具 ---------------- */
-  const pityText = () => `再抽 ${State.pityLeft()} 次必得`;
   const ownedCount = () => D.SETS.filter((s) => State.setOwned(s.id)).length;
   const sIcon = (id, emoji, size) => UI.setuiIcon(id, emoji, size);
 
@@ -63,7 +62,7 @@
     dot ? h('span', { class: 'hub-dot', 'aria-label': '有獎勵可以領取' }) : null);
     const all = State.allSetsOwned();
     UI.append(box, [
-      card('hub-draw', 'draw_machine', '🎰', '神秘抽獎', [`抽獎券 ×${State.tickets()}`, all ? '全部收集完成！' : pityText()], openDraw),
+      card('hub-draw', 'draw_machine', '🎰', '神秘抽獎', [`抽獎券 ×${State.tickets()}`, all ? '全部收集完成！' : '每次都有機會抽到套裝喔！'], openDraw),
       card('hub-book', 'book_closed', '📖', '套裝收藏冊', [`已收集 ${ownedCount()}/${D.SETS.length} 套`], () => openBook(), claimable()),
       card('hub-ball', 'ball_invite', '💌', '舞會時間', [`舞會邀請函 ×${State.invites()}`], openBall, State.invites() > 0),
     ]);
@@ -451,20 +450,18 @@
     const tickets = h('b', { 'data-testid': 'draw-tickets' });
     const cost = h('b', { 'data-testid': 'draw-cost' }, String(SC.drawCost));
     const goldNow = h('b', { 'data-testid': 'draw-gold' });
-    const pity = h('div', { class: 'draw-pity', 'data-testid': 'draw-pity' });
     const thumbs = h('div', { class: 'draw-thumbs' });
     const msg = h('div', { class: 'draw-msg', 'data-testid': 'draw-msg', role: 'status' });
     const goBtn = h('button', { class: 'btn btn-primary btn-big draw-go', 'data-action': 'draw-go', onClick: go }, UI.label('🎁 抽！'));
     const machine = h('div', { class: 'draw-machine' }, sIcon('draw_machine', '🎰', 84));
 
-    // 上面（可捲動）：機器、券／價格／金幣、保底文字、縮圖；下面固定在抽獎畫面底部：訊息與按鈕，所以「抽！」永遠看得到
+    // 上面（可捲動）：機器、券／價格／金幣、縮圖；下面固定在抽獎畫面底部：訊息與按鈕，所以「抽！」永遠看得到
     UI.append(sh.body, [
       machine,
       h('div', { class: 'draw-chips' },
         h('span', { class: 'chip draw-chip' }, sIcon('draw_ticket', '🎫', 22), ' 抽獎券 ', tickets),
         h('span', { class: 'chip draw-chip chip-gold' }, '每次 ', UI.uiIcon('🪙', 18), ' ', cost),
         h('span', { class: 'chip draw-chip' }, '現有 ', UI.uiIcon('🪙', 18), ' ', goldNow)),
-      pity,
       thumbs,
       h('p', { class: 'draw-note' }, `每完成 ${SC.ticketEvery} 個任務得 1 張抽獎券；用金幣和抽獎券抽套裝。`),
     ]);
@@ -480,8 +477,6 @@
       tickets.textContent = '×' + State.tickets();
       goldNow.textContent = String(State.get().gold);
       const all = State.allSetsOwned();
-      pity.hidden = all;
-      pity.textContent = all ? '' : pityText();
       goBtn.disabled = busy || all;
       clear(thumbs);
       D.SETS.forEach((def) => {
@@ -585,7 +580,7 @@
         h('div', { class: 'reveal-keepsake' }, UI.setuiIcon(kp.id, kp.emoji, 96, 'keepsake')),
         h('h3', { class: 'reveal-name' }, kp.name, n > 1 ? ` ×${n}` : ''),
         UI.rewardChips({ gold: res.gold, magic: 0, clothing: [] }),
-        h('p', { class: 'reveal-sub' }, res.pityLeft ? pityText() : '')),
+        h('p', { class: 'reveal-sub' }, '每一次都有機會抽到新套裝喔～')),
       buttons: [
         { label: '好的', cls: 'btn-primary', action: 'reveal-ok' },
         { label: '再抽一次', cls: 'btn-soft', action: 'reveal-again', onClick: () => { setTimeout(drawAgain, 0); } },

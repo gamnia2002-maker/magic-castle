@@ -1,0 +1,153 @@
+/* =========================================================
+ * pets.css — v1.8：寵物（HUD 上的寵物、領養視窗、換衣服畫面）
+ * ========================================================= */
+
+/* 寵物圖本身：整隻寵物（含衣服）的 512x512 透明圖；沒圖時顯示 emoji，穿著圖壞掉時加小徽章 */
+.pet-art { position: relative; width: 100%; height: 100%; aspect-ratio: 1; display: flex; align-items: center; justify-content: center; }
+.pet-art .pet-emoji { font-size: clamp(28px, 60%, 90px); line-height: 1; }
+.pet-art .pet-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; user-select: none; -webkit-user-drag: none; }
+.pet-art.has-img .pet-emoji { display: none; }
+.pet-badge { position: absolute; right: 4%; top: 4%; z-index: 2; font-size: 20px; background: rgba(255, 255, 255, .92); border-radius: 50%; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 4px rgba(80, 40, 90, .35); }
+
+/* HUD：圖卡右下角，約 46% 卡片寬，稍微蓋住邊框；容器不擋圖卡點擊，只有寵物本身可點 */
+.pet-slot { position: absolute; right: -12px; bottom: -10px; width: 46%; aspect-ratio: 1; z-index: 6; pointer-events: none; }
+.pet-hud {
+  width: 100%; height: 100%; pointer-events: auto; cursor: pointer; touch-action: manipulation; outline: none;
+  filter: drop-shadow(0 3px 3px rgba(60, 30, 70, .4)); animation: petBob 2.6s ease-in-out infinite; transform-origin: 50% 90%;
+}
+.pet-hud:focus-visible { filter: drop-shadow(0 0 4px #ff7fb0) drop-shadow(0 3px 3px rgba(60, 30, 70, .4)); }
+@keyframes petBob { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-4px) rotate(-1.5deg); } }
+@media (prefers-reduced-motion: reduce) { .pet-hud { animation: none; } }
+
+/* 領養視窗 */
+.adopt-modal .modal-card { max-width: 360px; }
+.adopt-text { margin: 0 0 8px; font-weight: 700; }
+.adopt-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.adopt-btn {
+  display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 120px; padding: 6px; border-radius: 18px; border: 3px solid #fff;
+  background: linear-gradient(#fff, #f3e9fa); box-shadow: 0 3px 0 rgba(150, 100, 170, .3), var(--shadow); touch-action: manipulation; color: var(--ink);
+}
+.adopt-btn:active { transform: translateY(2px); }
+.adopt-btn b { font-size: 17px; font-family: var(--font-title); color: var(--pink-d); }
+.adopt-art { width: 84px; height: 84px; display: flex; align-items: center; justify-content: center; }
+.adopt-art .ui-icon { width: 1.1em; height: 1.1em; }
+
+/* 換衣服畫面 */
+.pet-sheet { height: 90%; }
+.pet-preview { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 4px 0 8px; }
+.pet-preview-art { width: min(52%, 210px); aspect-ratio: 1; border-radius: 24px; background: radial-gradient(circle at 50% 40%, #fff, #f6e9fb); border: 4px solid #fff; box-shadow: var(--shadow); filter: drop-shadow(0 4px 4px rgba(60, 30, 70, .2)); }
+.pet-preview-name { font-weight: 800; font-size: 16px; }
+.pet-section h3 { margin: 6px 0 4px; font-family: var(--font-title); color: var(--pink-d); font-size: 18px; }
+.pet-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.pet-tile {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 44px; padding: 6px 4px; border-radius: 16px;
+  border: 3px solid #f0e2f7; background: #fff; color: var(--ink); touch-action: manipulation; min-width: 0;
+}
+button.pet-tile:active { transform: scale(.97); }
+.pet-tile.worn { border-color: var(--pink-d); box-shadow: 0 0 0 2px #fff, 0 0 10px 2px #ff9ec0; }
+.pet-tile.locked { background: #f5f0f9; border-style: dashed; color: var(--ink-soft); }
+.pet-tile-art { width: 100%; max-width: 84px; aspect-ratio: 1; display: flex; align-items: center; justify-content: center; }
+.pet-tile b { font-size: 13px; text-align: center; }
+.pet-tile-on { position: absolute; top: 2px; right: 2px; background: #fff; border-radius: 50%; padding: 1px; display: inline-flex; }
+.pet-q { font-size: 34px; font-weight: 900; color: #cdbbe0; }
+.pet-hint { margin: 4px 0 0; font-size: 12px; color: var(--ink-soft); font-weight: 700; text-align: center; }
+
+/* 圖卡外框：卡片按鈕與寵物並排（寵物是兄弟元素，不是按鈕的子元素） */
+.card-wrap { position: relative; flex: none; height: 100%; aspect-ratio: 3 / 4.1; }
+.card-wrap > .princess-card { width: 100%; height: 100%; aspect-ratio: auto; }
+
+/* ---------- 來訪公主（舞台上的按鈕：英語小按鈕正上方，避開妖精與換房箭頭）---------- */
+.visitor-btn {
+  position: absolute; left: 10px; bottom: 58px; z-index: 340; width: 64px; height: 64px; padding: 0; border-radius: 50%;
+  border: 3px solid #fff; background: #fff7ea; box-shadow: var(--shadow); touch-action: manipulation; animation: visBounce 2s ease-in-out infinite;
+}
+.vis-av { display: block; width: 100%; height: 100%; border-radius: 50%; overflow: hidden; }
+.vis-av .asset-img, .vis-av-img .asset-img { object-fit: cover; object-position: center 12%; }
+.vis-tag {
+  position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%); white-space: nowrap; font-size: 11px; font-weight: 800; color: #fff;
+  background: #ff6f9f; border: 2px solid #fff; border-radius: 10px; padding: 0 6px; line-height: 1.35; box-shadow: 0 1px 3px rgba(120, 30, 60, .35);
+}
+@keyframes visBounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+@media (prefers-reduced-motion: reduce) { .visitor-btn { animation: none; } }
+.item-actions.show ~ .visitor-btn, .is-dragging .visitor-btn { display: none; }  /* 選到家具（動作列）或拖曳時先讓開 */
+
+/* ---------- 來訪／撲克牌畫面 ---------- */
+.vis-sheet { height: 86%; }
+.vis-view { display: flex; flex-direction: column; align-items: center; gap: 10px; min-width: 0; }
+.vis-portrait { width: min(46%, 190px); aspect-ratio: 1; border-radius: 24px; overflow: hidden; border: 4px solid #fff; box-shadow: var(--shadow); background: radial-gradient(circle at 50% 40%, #fff, #f6e9fb); }
+.vis-portrait .asset-img { object-fit: contain; object-position: center bottom; }
+.vis-speech { margin: 0; padding: 10px 14px; border-radius: 18px; background: #fff; border: 3px solid #f0e2f7; font-weight: 800; font-size: 17px; text-align: center; box-shadow: var(--shadow); }
+.vis-buttons { display: flex; flex-direction: column; gap: 8px; width: 100%; align-items: stretch; }
+.vis-buttons .btn { width: 100%; }
+
+.poker-score { font-family: var(--font-title); font-size: 24px; font-weight: 900; color: var(--pink-d); background: #fff8e1; border-radius: 999px; padding: 2px 20px; border: 3px solid #fff; box-shadow: var(--shadow); }
+.poker-table { display: flex; align-items: flex-start; justify-content: center; gap: 8px; width: 100%; }
+.poker-side { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; font-weight: 800; }
+.poker-vs { align-self: center; font-weight: 900; color: var(--lilac-d); font-size: 18px; }
+.poker-av { width: 52px; height: 52px; border-radius: 50%; overflow: hidden; border: 3px solid #fff; box-shadow: var(--shadow); background: #fff; display: flex; align-items: center; justify-content: center; }
+.poker-msg { min-height: 2.4em; font-weight: 800; text-align: center; background: #fff8e6; border-radius: 14px; padding: 4px 12px; width: 100%; display: flex; align-items: center; justify-content: center; }
+.poker-result { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px; border-radius: 18px; background: rgba(255, 247, 234, .96); border: 3px solid #fff; box-shadow: var(--shadow); text-align: center; animation: popIn .3s ease; }
+.poker-result-text { margin: 0; font-weight: 800; }
+.poker-result-desc { margin: 0; font-size: 13px; color: var(--ink-soft); font-weight: 700; }
+.poker-result-art { width: 110px; height: 110px; }
+
+/* CSS 撲克牌：白色圓角卡片、大點數＋花色（♥♦ 紅色），翻牌動畫 */
+.pcard { position: relative; width: min(100%, 118px); aspect-ratio: 5 / 7; perspective: 700px; }
+.pcard-in { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; }
+.pcard.revealed .pcard-in { transform: rotateY(180deg); }
+.pcard.revealed.deal .pcard-in { animation: pflip .55s cubic-bezier(.3, 1.3, .5, 1); }
+@keyframes pflip { from { transform: rotateY(0deg) translateY(-10px); } to { transform: rotateY(180deg) translateY(0); } }
+.pcard-back, .pcard-front {
+  position: absolute; inset: 0; border-radius: 12px; border: 3px solid #fff; box-shadow: 0 4px 10px rgba(80, 40, 110, .4);
+  backface-visibility: hidden; -webkit-backface-visibility: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center;
+}
+.pcard-back { background: repeating-linear-gradient(45deg, #f7c6d9 0 8px, #cdb6ef 8px 16px); color: #fff; font-size: 34px; text-shadow: 0 1px 2px rgba(120, 40, 90, .5); }
+.pcard-front { background: #fff; transform: rotateY(180deg); color: #2b2b3a; gap: 0; }
+.pcard.red .pcard-front { color: #e0405a; }
+.pc-rank { font-size: 44px; font-weight: 900; line-height: 1; font-family: var(--font-title); }
+.pc-suit { font-size: 38px; line-height: 1; }
+@media (max-height: 760px) { .pc-rank { font-size: 36px; } .pc-suit { font-size: 30px; } .vis-portrait { width: min(38%, 150px); } }
+
+/* 撲克牌畫面外框；比賽結束後縮小牌桌，讓結果面板和按鈕在 390x844 / 1280x800 都不用捲動 */
+.poker-screen { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; min-width: 0; }
+.poker-screen.ended { gap: 6px; }
+.poker-screen.ended .poker-msg, .poker-screen.ended .poker-vs, .poker-screen.ended .poker-av { display: none; }
+.poker-screen.ended .pcard { width: min(100%, 66px); }
+.poker-screen.ended .pc-rank { font-size: 26px; }
+.poker-screen.ended .pc-suit { font-size: 22px; }
+.poker-screen.ended .pcard-back { font-size: 22px; }
+.poker-screen.ended .poker-table { gap: 24px; }
+.poker-screen.ended .poker-side { flex: 0 1 auto; font-size: 13px; }
+.poker-screen.ended .poker-result { padding: 6px 8px; gap: 4px; }
+.poker-screen.ended .poker-result-art { width: 84px; height: 84px; }
+.poker-screen.ended .vis-buttons { gap: 6px; }
+.poker-screen.ended .vis-buttons .btn { min-height: 44px; }
+
+/* ---------- v1.8b：來訪公主「房間底部大立繪」（覆蓋在場景上，不會蓋到上方的公主圖卡）---------- */
+.visitor-stage {
+  position: absolute; inset: 0; z-index: 460; overflow: hidden; touch-action: manipulation;
+  background: linear-gradient(rgba(255, 247, 234, .22), rgba(255, 247, 234, .5)); animation: vsFade .35s ease;
+}
+.visitor-stage.leaving { opacity: 0; transition: opacity .35s ease; }
+.vs-fig { position: absolute; left: 2%; bottom: 0; height: 72%; aspect-ratio: 3 / 4; animation: vsSlide .55s cubic-bezier(.3, 1.2, .5, 1); pointer-events: none; }
+.vs-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: center bottom; filter: drop-shadow(0 4px 6px rgba(60, 30, 70, .35)); user-select: none; -webkit-user-drag: none; }
+.vs-emoji { position: absolute; left: 50%; bottom: 12%; transform: translateX(-50%); font-size: 96px; line-height: 1; }
+.vs-fig.has-img .vs-emoji { display: none; }
+.vs-bubble {
+  position: absolute; top: 8px; left: 8px; right: 58px; padding: 10px 14px; border-radius: 18px; background: #fff; border: 3px solid #f0e2f7;
+  box-shadow: var(--shadow); font-weight: 800; font-size: 16px; line-height: 1.4; color: var(--ink); text-align: left;
+}
+.vs-bubble::after { content: ""; position: absolute; left: 44px; bottom: -11px; width: 18px; height: 18px; background: #fff; border-right: 3px solid #f0e2f7; border-bottom: 3px solid #f0e2f7; transform: rotate(45deg); }
+.vs-bubble.goodbye { background: #fff8e1; border-color: #f3dfa7; }
+.vs-bubble.goodbye::after { background: #fff8e1; border-color: #f3dfa7; }
+.vs-hide { position: absolute; top: 8px; right: 8px; width: 44px; height: 44px; border-radius: 50%; border: 3px solid #fff; background: rgba(255, 247, 234, .95); box-shadow: var(--shadow); display: flex; align-items: center; justify-content: center; padding: 0; touch-action: manipulation; }
+.vs-buttons { position: absolute; left: 8px; right: 8px; bottom: 10px; display: flex; gap: 8px; }
+.vs-btn { flex: 1 1 0; min-height: 52px; min-width: 0; font-size: 16px; padding-left: 10px; padding-right: 10px; }
+.vs-btn .lbl { white-space: normal; text-align: center; line-height: 1.2; }
+.vs-buttons.single { justify-content: center; }
+.vs-buttons.single .vs-btn { flex: 0 1 220px; }
+@keyframes vsFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes vsSlide { from { transform: translateX(-40px); opacity: 0; } to { transform: none; opacity: 1; } }
+/* 大立繪出現時，底下的英語小按鈕、備用小按鈕、妖精（含巫師）先藏起來，結束後自動恢復 */
+.visitor-on .english-pill, .visitor-on .visitor-btn, .visitor-on .fairy-layer { visibility: hidden; }
+@media (max-height: 760px) { .vs-bubble { font-size: 15px; padding: 8px 12px; } .vs-fig { height: 68%; } }

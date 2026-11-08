@@ -18,6 +18,7 @@
   let els = null;
   let lastHeroKey = '';
   let prevGold = null;
+  let lastPetSig = null;
 
   /**
    * 這個 look 實際要畫的圖片：穿套裝且有套裝圖卡 → 套裝圖（不上色、首飾位置 key = 'set'）；
@@ -109,12 +110,15 @@
       const art = h('div', { class: 'card-art' });
       const ribbon = h('div', { class: 'card-ribbon' });
       const badges = h('div', { class: 'card-badges-wrap' });
+      const petSlot = h('div', { class: 'pet-slot' }); // v1.8：寵物（圖卡右下角，點它換衣服）
       const card = h('button', { class: 'princess-card', 'aria-label': '打開衣櫥', onClick: () => PG.Wardrobe.open() },
         h('span', { class: 'corner tl', 'aria-hidden': 'true' }),
         h('span', { class: 'corner tr', 'aria-hidden': 'true' }),
         h('span', { class: 'corner bl', 'aria-hidden': 'true' }),
         h('span', { class: 'corner br', 'aria-hidden': 'true' }),
         h('div', { class: 'card-inner' }, art, badges, ribbon));
+      // 寵物不放在按鈕裡（避免巢狀互動元素）：卡片與寵物並排放在同一個外框，寵物用絕對定位蓋在卡片右下角
+      const cardWrap = h('div', { class: 'card-wrap' }, card, petSlot);
 
       const name = h('span', { class: 'hud-name-text' });
       const gold = h('b', { class: 'hud-gold-num' });
@@ -132,10 +136,11 @@
         h('div', { class: 'hud-gold', 'aria-label': '金幣' }, h('span', { class: 'coin' }), gold),
         h('div', { class: 'stats' }, statEls));
 
-      container.appendChild(card);
+      container.appendChild(cardWrap);
       container.appendChild(panel);
-      els = { card, art, ribbon, badges, name, gold, bars, container };
+      els = { card, art, ribbon, badges, name, gold, bars, container, petSlot };
       lastHeroKey = '';
+      lastPetSig = null;
       HUD.paintIcons();
 
       PG.bus.on('change', () => HUD.update());
@@ -179,6 +184,24 @@
       }
       els.ribbon.textContent = look.label || look.item.name;
       clear(els.badges).appendChild(accessoryBadges());
+      HUD.paintPet(forceArt);
+    },
+
+    /** 圖卡右下角的寵物：物種／穿著／manifest 改變才重畫；點它開換衣服畫面（不會打開衣櫥） */
+    paintPet(force) {
+      if (!els || !State.has() || !PG.Pets) return;
+      const p = State.get().pet;
+      const sig = (p.species || '') + '|' + (p.wornClothes || '') + '|' + (PG.Assets.manifest ? 1 : 0);
+      if (!force && sig === lastPetSig) return;
+      lastPetSig = sig;
+      clear(els.petSlot);
+      if (!p.species) return;
+      els.petSlot.appendChild(h('div', {
+        class: 'pet-hud', role: 'button', tabindex: '0', 'aria-label': '小寵物，點一下幫牠換衣服',
+        'data-testid': 'pet-hud', dataset: { species: p.species, worn: p.wornClothes || '' },
+        onClick: (e) => { e.stopPropagation(); e.preventDefault(); PG.Pets.openDress(); },
+        onKeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.stopPropagation(); e.preventDefault(); PG.Pets.openDress(); } },
+      }, PG.Pets.petArt(p.species, p.wornClothes)));
     },
 
     /** 數值變化時的小動畫（例如金幣增加） */

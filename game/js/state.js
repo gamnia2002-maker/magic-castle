@@ -110,6 +110,36 @@
       return p && this.baseUrl ? this.resolve(p) : null;
     },
 
+    /**
+     * 寵物圖（v1.8）：look = 'base' 或衣服 id。manifest.pets 有列就用列出的路徑（扁平 "pom_base" 或巢狀 pets.pom.base 都接受），
+     * 沒列就用規格的固定路徑 pets/<物種>_<look>.png；載入失敗由呼叫端退回本體圖／emoji。
+     */
+    pet(sp, look) {
+      if (!this.baseUrl) return null;
+      const key = `${sp}_${look}`;
+      const p = this.manifest && this.manifest.pets;
+      let path = null;
+      if (p) {
+        if (typeof p[key] === 'string') path = p[key];
+        else if (isObj(p[sp]) && typeof p[sp][look] === 'string') path = p[sp][look];
+      }
+      return this.resolve(path || `pets/${key}.png`);
+    },
+    /** 來訪公主全身大立繪（v1.8b，768x1024，腳在底邊）：manifest.visitorsFull 有列就用，否則 visitors/<id>_full.png；失敗時呼叫端退回縮圖 */
+    visitorFull(id) {
+      if (!this.baseUrl) return null;
+      const p = this.manifest && this.manifest.visitorsFull;
+      const path = p && typeof p[id] === 'string' ? p[id] : `visitors/${id}_full.png`;
+      return this.resolve(path);
+    },
+    /** 來訪公主圖（縮圖，512x512 頭到上半身）：visitors/visitor_N.png */
+    visitor(id) {
+      if (!this.baseUrl) return null;
+      const p = this.manifest && this.manifest.visitors;
+      const path = p && typeof p[id] === 'string' ? p[id] : `visitors/${id}.png`;
+      return this.resolve(path);
+    },
+
     /* Round 4 圖片（都回傳 url 或 null；null → 呼叫端用 emoji／placeholder） */
     setCard(id) { const p = this.manifest && this.manifest.sets.cards[id]; return p && this.baseUrl ? this.resolve(p) : null; },
     setSil(id) { const p = this.manifest && this.manifest.sets.silhouettes[id]; return p && this.baseUrl ? this.resolve(p) : null; },
@@ -193,6 +223,9 @@
         else if (str(v)) m.furniture[k] = str(v);
       });
     }
+    m.pets = isObj(json.pets) ? json.pets : {};
+    m.visitors = isObj(json.visitors) ? json.visitors : {};
+    m.visitorsFull = isObj(json.visitorsFull) ? json.visitorsFull : {};
     m.sets = { cards: {}, silhouettes: {}, ball_bg: null };
     if (isObj(json.sets)) {
       ['cards', 'silhouettes'].forEach((k) => {
@@ -221,6 +254,35 @@
     };
   }
 
+  function freshPet() { return { species: null, clothes: [], wornClothes: null, mysteryOwned: [], adoptOffered: false, adoptedAt: 0 }; }
+  function freshVisitor() { return { pending: null, cooldownUntil: 0, wins: 0, losses: 0, played: 0 }; }
+
+  /** 寵物資料：未知物種 → null；衣服 id 只留已知的並去重；穿著的必須是擁有的，否則 null */
+  function sanitizePet(r) {
+    const out = freshPet();
+    if (!isObj(r)) return out;
+    if (D.petSpeciesById[r.species]) out.species = r.species;
+    const ids = (arr, table) => (Array.isArray(arr) ? Array.from(new Set(arr.filter((x) => typeof x === 'string' && table[x]))) : []);
+    out.clothes = ids(r.clothes, D.petClothById);
+    out.mysteryOwned = ids(r.mysteryOwned, D.petMysteryById);
+    if (typeof r.wornClothes === 'string' && (out.clothes.indexOf(r.wornClothes) >= 0 || out.mysteryOwned.indexOf(r.wornClothes) >= 0)) out.wornClothes = r.wornClothes;
+    out.adoptOffered = !!r.adoptOffered;
+    out.adoptedAt = Math.max(0, num(r.adoptedAt, 0));
+    return out;
+  }
+
+  /** 來訪公主資料：pending 必須是已知的 visitor id；數字欄位非負整數 */
+  function sanitizeVisitor(r) {
+    const out = freshVisitor();
+    if (!isObj(r)) return out;
+    if (isObj(r.pending) && D.visitorById[r.pending.id]) {
+      out.pending = { id: r.pending.id, room: D.roomById[r.pending.room] ? r.pending.room : null, at: Math.max(0, num(r.pending.at, 0)) };
+    }
+    out.cooldownUntil = Math.max(0, num(r.cooldownUntil, 0));
+    ['wins', 'losses', 'played'].forEach((k) => { out[k] = Math.max(0, Math.floor(num(r[k], 0))); });
+    return out;
+  }
+
   function fresh(name) {
     return {
       version: 2,
@@ -240,6 +302,8 @@
       sets: freshSets(),
       english: { recent: [], played: 0, correctTotal: 0, goldTotal: 0 }, // Round 5：英語小測驗統計與最近出過的題目
       englishDaily: { date: '', earned: 0 },  // 英語小測驗每日金幣上限（台北日期；跨日自動歸零）
+      pet: freshPet(),                         // v1.8：寵物
+      visitor: freshVisitor(),                 // v1.8：來訪公主（第二階段使用）
       cooldown: {},           // Round 5：小遊戲冷卻 { "task:<id>" | "eng:<roomId>": { plays, lockUntil(epoch ms) } }
       wizard: { done: {}, lastAt: 0 },
       createdAt: Date.now(),
@@ -355,6 +419,8 @@
     s.cooldown = sanitizeCooldown(raw.cooldown);
     s.english = sanitizeEnglish(raw.english);
     s.englishDaily = sanitizeEnglishDaily(raw.englishDaily);
+    s.pet = sanitizePet(raw.pet);
+    s.visitor = sanitizeVisitor(raw.visitor);
 
     if (isObj(raw.clothes)) {
       const owned = Array.isArray(raw.clothes.owned) ? raw.clothes.owned.filter((id) => D.clothingById[id]) : [];
@@ -587,6 +653,7 @@
       const room = D.roomById[roomId];
       if (!room || room.hub || state.roomsDone[roomId]) return null;
       if (!force && !State.roomProgress(roomId).ready) return null;
+      const hadPet = !!state.pet.species;
       state.roomsDone[roomId] = Date.now();
       const reward = applyReward(room.reward);
       let grand = null;
@@ -594,9 +661,98 @@
         state.allDone = true;
         grand = applyReward(C.grandReward);
       }
+      const res = { room, reward, grand };
+      if (!hadPet) { state.pet.adoptOffered = true; res.adopt = true; }   // 第一次完成房間：邀請領養寵物
+      else res.petGift = State.petGiftRoom();                              // 已有寵物：送一件日常衣服（全收集了就給金幣）
       changed('room-complete');
-      return { room, reward, grand };
+      return res;
     },
+
+    /* ----- v1.8：寵物 ----- */
+    pet() { return state.pet; },
+    /** 領養（永久，不能再領）。sp 可為 'random'。已經有寵物 → 回傳現有物種，不改動 */
+    petAdopt(sp) {
+      if (state.pet.species) return state.pet.species;
+      let id = sp;
+      if (id === 'random' || !D.petSpeciesById[id]) id = D.PET_SPECIES[Math.floor(Math.random() * D.PET_SPECIES.length)].id;
+      state.pet.species = id;
+      state.pet.adoptOffered = false;
+      state.pet.adoptedAt = Date.now();
+      changed('pet');
+      State.save();
+      return id;
+    },
+    /** 完成房間的寵物禮物：還沒有的日常衣服隨機一件（可指定 id）；6 件都有了 → 30 金幣。回傳 { kind:'clothes', id } 或 { kind:'gold', gold } */
+    petGiftRoom(forceId) {
+      const owned = state.pet.clothes;
+      let id = null;
+      if (forceId && D.petClothById[forceId] && owned.indexOf(forceId) < 0) id = forceId;
+      else {
+        const pool = D.PET_CLOTHES.filter((c) => owned.indexOf(c.id) < 0);
+        if (pool.length) id = pool[Math.floor(Math.random() * pool.length)].id;
+      }
+      if (id) { owned.push(id); changed('pet'); return { kind: 'clothes', id }; }
+      const gold = D.PET_CONFIG.roomGiftGoldWhenFull;
+      state.gold += gold;
+      changed('pet');
+      return { kind: 'gold', gold };
+    },
+    /** 贏撲克牌的神秘禮服：還沒有的隨機一套（可指定 id）；5 套都有了 → 50 金幣。回傳 { kind:'mystery', id } 或 { kind:'gold', gold } */
+    petGrantMystery(forceId) {
+      const owned = state.pet.mysteryOwned;
+      let id = null;
+      if (forceId && D.petMysteryById[forceId] && owned.indexOf(forceId) < 0) id = forceId;
+      else {
+        const pool = D.PET_MYSTERY.filter((c) => owned.indexOf(c.id) < 0);
+        if (pool.length) id = pool[Math.floor(Math.random() * pool.length)].id;
+      }
+      if (id) { owned.push(id); changed('pet'); State.save(); return { kind: 'mystery', id }; }
+      const gold = D.PET_CONFIG.pokerGoldWhenFull;
+      state.gold += gold;
+      changed('pet');
+      State.save();
+      return { kind: 'gold', gold };
+    },
+    petOwnsLook(id) { return state.pet.clothes.indexOf(id) >= 0 || state.pet.mysteryOwned.indexOf(id) >= 0; },
+    /** 幫寵物穿衣服（id）或脫掉（null）；一次只穿一件，必須已擁有 */
+    petDress(id) {
+      if (id == null) state.pet.wornClothes = null;
+      else if (State.petOwnsLook(id)) state.pet.wornClothes = id;
+      else return false;
+      changed('pet');
+      State.save();
+      return true;
+    },
+    /** 測試用：整包寫入（經過 sanitize）並存檔 */
+    setPet(obj) { state.pet = sanitizePet(obj); changed('pet'); State.save(); return state.pet; },
+    /* ----- v1.8：來訪公主（時間一律用 State.now()，所以 advanceTime 有效、重新載入也算）----- */
+    visitor() { return state.visitor; },
+    /** 讓一位公主來訪（id 省略 = 隨機）。不檢查機率／冷卻（呼叫端自己檢查）。回傳 pending */
+    visitorSpawn(id, room) {
+      const def = D.visitorById[id] || D.VISITORS[Math.floor(Math.random() * D.VISITORS.length)];
+      state.visitor.pending = { id: def.id, room: D.roomById[room] ? room : state.room, at: State.now() };
+      changed('visitor');
+      State.save();
+      return state.visitor.pending;
+    },
+    /** 婉拒或中途離開：她離開，開始 visitCooldownMs 的休息（沒有獎勵、沒有懲罰） */
+    visitorClear() {
+      state.visitor.pending = null;
+      state.visitor.cooldownUntil = State.now() + D.PET_CONFIG.visitCooldownMs;
+      changed('visitor');
+      State.save();
+    },
+    /** 一場撲克牌結束：記錄勝負、她離開、開始冷卻 */
+    visitorFinish(win) {
+      state.visitor.played += 1;
+      if (win) state.visitor.wins += 1; else state.visitor.losses += 1;
+      State.visitorClear();
+    },
+    /** 測試用：整包寫入（經過 sanitize）並存檔 */
+    setVisitor(obj) { state.visitor = sanitizeVisitor(obj); changed('visitor'); State.save(); return state.visitor; },
+
+    /** 需要顯示領養視窗嗎（第一次完成房間後、或舊存檔已經完成房間卻還沒領養） */
+    petNeedsAdopt() { return !state.pet.species && (state.pet.adoptOffered || State.roomsDoneCount() >= 1); },
 
     /* ----- 任務 ----- */
     taskStatus(taskId) {
@@ -776,7 +932,7 @@
     /** 測試用：預先指定接下來幾次抽獎的結果（'set' | 'miss'），每抽一次消耗一個 */
     forceDraw(list) { forceQueue = Array.isArray(list) ? list.filter((x) => x === 'set' || x === 'miss') : []; },
     resetDraw() { forceQueue = []; state.sets.pityMisses = 0; state.sets.draws = 0; changed('draw'); },
-    /** 抽一次。回傳 { ok:false, reason… } 或 { ok:true, kind:'set'|'consolation', set?, keepsake?, gold?, pityLeft } */
+    /** 抽一次。回傳 { ok:false, reason… } 或 { ok:true, kind:'set'|'consolation', set?, keepsake?, gold? }（v1.8：沒有保底） */
     doDraw() {
       const SC = D.SETS_CONFIG;
       const chk = State.canDraw();
@@ -788,8 +944,7 @@
       let isSet;
       if (forced === 'set') isSet = true;
       else if (forced === 'miss') isSet = false;
-      else if (state.sets.pityMisses >= SC.pity - 1) isSet = true; // 保底
-      else isSet = Math.random() < SC.setChance;
+      else isSet = Math.random() < SC.setChance; // v1.8 起不再有保底：每次都是 setChance 的機率
       let res;
       if (isSet) {
         const pool = D.SETS.filter((x) => !State.setOwned(x.id));
@@ -804,7 +959,6 @@
         state.gold += SC.consolationGold;
         res = { ok: true, kind: 'consolation', keepsake: kp, gold: SC.consolationGold };
       }
-      res.pityLeft = State.pityLeft();
       changed('draw');
       State.save();
       return res;

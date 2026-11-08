@@ -19,7 +19,7 @@
   /* ---------- 基本設定 ---------- */
   const CONFIG = {
     title: '我的魔法城堡',
-    version: '1.7.0',
+    version: '1.8.0',
     saveKey: 'myMagicCastle.save.v2',
     defaultName: '艾琳',
     nameSuggestions: ['艾琳', '莉亞', '小花', '甜甜', '星語', '朵朵', '安安', '晴晴'],
@@ -598,13 +598,45 @@
   // 魔法鐘點／冷卻（Round 5）：每個小遊戲玩 plays 次後休息 lockMs
   const COOLDOWN_CONFIG = { plays: 5, lockMs: 5 * 60 * 1000 };
   // 英語小測驗（每個房間各一個，冷卻 key = "eng:<roomId>"）：每題答對 8 金幣，5 題全對 40 金幣
+  /* ---------- v1.8：寵物與來訪公主（docs/SPEC_R6_PETS.md）----------
+   * 寵物圖：assets/pets/<物種>_base.png（本體）、<物種>_<衣服id>.png（穿著那件的完整畫面，不是疊圖）。
+   * 神秘禮服只能靠「和來訪公主玩撲克牌贏」取得；日常衣服來自完成房間。 */
+  const PET_CONFIG = { roomGiftGoldWhenFull: 30, pokerGoldWhenFull: 50, visitChance: 0.2, visitCooldownMs: 15 * 60 * 1000, winsNeeded: 2 };
+  const PET_SPECIES = [
+    { id: 'pom', name: '博美', emoji: '🐶' },
+    { id: 'cat', name: '波斯貓', emoji: '🐱' },
+    { id: 'bunny', name: '兔子', emoji: '🐰' },
+  ];
+  const PET_CLOTHES = [
+    { id: 'c_bow', name: '蝴蝶結', emoji: '🎀' },
+    { id: 'c_cape', name: '小披風', emoji: '🧣' },
+    { id: 'c_beanie', name: '針織帽', emoji: '🧶' },
+    { id: 'c_flowers', name: '花花項圈', emoji: '🌸' },
+    { id: 'c_vest', name: '條紋背心', emoji: '👕' },
+    { id: 'c_wings', name: '迷你翅膀', emoji: '🦋' },
+  ];
+  const PET_MYSTERY = [
+    { id: 'm_starmoon', name: '星月舞會', emoji: '🌙', desc: '像小星星和月亮一起跳舞的閃亮禮服。' },
+    { id: 'm_roseduke', name: '玫瑰公爵', emoji: '🌹', desc: '帥氣的小公爵，胸前別著一朵玫瑰。' },
+    { id: 'm_peach', name: '蜜桃甜心', emoji: '🍑', desc: '粉粉嫩嫩、甜得像蜜桃的可愛小洋裝。' },
+    { id: 'm_snowelf', name: '雪國精靈', emoji: '❄️', desc: '雪花做成的小斗篷，穿上就像冬天的小精靈。' },
+    { id: 'm_forest', name: '森林遊俠', emoji: '🍃', desc: '綠葉小披風，好像要去森林裡探險囉！' },
+  ];
+  /* 來訪公主（第二階段使用）：assets/visitors/visitor_N.png；名字和妖精不同 */
+  const VISITORS = [
+    { id: 'visitor_1', name: '紅玫公主', emoji: '🌹' },
+    { id: 'visitor_2', name: '鈴蘭公主', emoji: '🔔' },
+    { id: 'visitor_3', name: '向日葵公主', emoji: '🌻' },
+    { id: 'visitor_4', name: '星夜公主', emoji: '🌟' },
+  ];
+
   // dailyGoldCap：所有房間共用，每個台北（UTC+8）日曆日最多 300 金幣
   const ENGLISH_CONFIG = { questions: 5, goldPerCorrect: 8, plays: 5, lockMs: 300000, dailyGoldCap: 300 };
   const SETS_CONFIG = {
     ticketEvery: 3,        // 每完成 3 個任務得 1 張抽獎券
     drawCost: 200,         // 每抽一次的金幣（另外要 1 張券）
     setChance: 0.25,       // 抽到套裝的機率
-    pity: 5,               // 保底：連續沒中 4 次，第 5 次必中
+    pity: 5,               // v1.8 起不再使用（已移除保底；只留著讓舊存檔的 pityMisses 欄位能正常載入）
     consolationGold: 30,   // 安慰獎金幣（另外 1 個小物）
     inviteEvery: 2,        // 開局 1 張舞會邀請函，之後每完成 2 個任務 +1
     charm: 20,             // 穿套裝時魅力 +20
@@ -653,6 +685,11 @@
     fairiesByRoom: ROOMS.reduce((m, r) => { m[r.id] = FAIRIES.filter((f) => f.room === r.id); return m; }, {}),
     furnitureByRoom: PLAY_ROOMS.reduce((m, r) => { m[r.id] = FURNITURE.filter((f) => f.shop !== false && f.rooms.indexOf(r.type) >= 0); return m; }, {}),
     SETS, SERIES, SETS_CONFIG, KEEPSAKES, COOLDOWN_CONFIG, ENGLISH_CONFIG,
+    PET_CONFIG, PET_SPECIES, PET_CLOTHES, PET_MYSTERY, VISITORS,
+    petSpeciesById: indexBy(PET_SPECIES),
+    petClothById: indexBy(PET_CLOTHES),
+    petMysteryById: indexBy(PET_MYSTERY),
+    visitorById: indexBy(VISITORS),
     setById: indexBy(SETS),
     keepsakeById: indexBy(KEEPSAKES),
   };
