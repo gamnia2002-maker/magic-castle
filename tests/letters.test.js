@@ -19,8 +19,9 @@ test('v1.8 stays in slot 1 and imports never overwrite an occupied slot', () => 
   assert.ok(s.switchSlot(2));
   const other = castle(db).State;
   assert.equal(other.slot, 2);
-  other.newGame('朵朵');
-  other.save();
+  assert.ok(other.load());
+  other.newGame('朵朵', true); // 模擬設定中確認重新開始
+  assert.ok(other.save());
   s.addGold(10);
   s.save();
   assert.equal(other.peekSave(1).name, '星語');
