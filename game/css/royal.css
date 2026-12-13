@@ -1,0 +1,80 @@
+/* 皇家小學堂 */
+.royal-call, .royal-sheet { --royal: #425782; --wash: #e4edfc; --seam: #c0cfea; }
+.royal-call.nature, .royal-sheet.nature { --royal: #39634d; --wash: #e6f3e4; --seam: #c1dbc1; }
+.royal-call {
+  position: absolute; right: 8px; bottom: 8px; z-index: 350; border-radius: 24px;
+  background: linear-gradient(#fffdf4, var(--wash)); border: 3px solid white;
+  color: var(--royal); box-shadow: var(--shadow); padding: 4px 11px 4px 49px;
+  min-height: 46px; line-height: 1.24; font-size: 13px; touch-action: manipulation;
+}
+.royal-call[hidden], .item-actions.show ~ .royal-call, .is-dragging .royal-call, .visitor-on .royal-call { display: none; }
+.royal-call small { display: block; font-weight: bold; font-size: 12px; }
+.royal-portrait { pointer-events: none; object-fit: contain; filter: drop-shadow(0 2px 3px #68443352); }
+.royal-call .royal-portrait { position: absolute; height: 80px; width: 60px; bottom: -3px; left: -8px; }
+.royal-call:active { transform: scale(.97); }
+.royal-sheet { height: min(95%, 660px); }
+.royal-sheet .sheet-title { color: var(--royal); }
+.royal-scene {
+  position: relative; overflow: hidden; height: clamp(112px, 21dvh, 190px); border: 3px solid #fff;
+  background: var(--wash); border-radius: 19px; box-shadow: 0 2px 8px #76543721;
+}
+.royal-scene .royal-back { opacity: .8; }
+.royal-scene .royal-portrait { position: absolute; left: -4%; top: 3%; width: 52%; height: 144%; object-position: center top; }
+.royal-intro {
+  position: absolute; right: 4%; width: 54%; top: 50%; transform: translateY(-50%); background: #fffaf0f5;
+  display: grid; justify-items: center; gap: 3px; border-radius: 14px; padding: 10px;
+  outline: 1px solid #daba81; outline-offset: -4px; box-shadow: 0 3px 10px #61452b2e;
+  text-align: center; color: var(--royal); font-size: 14px; font-weight: 600;
+}
+.royal-intro small { letter-spacing: .14em; font-weight: bold; }
+.royal-intro b { font: bold 21px var(--font-title); }
+.royal-panel { display: flex; flex-direction: column; gap: 8px; padding: 0 3px; }
+.royal-panel h3 { margin: 6px 0 2px; font-size: 18px; line-height: 1.5; }
+.royal-choice {
+  display: flex; gap: 12px; align-items: center; min-height: 50px; background: #fffdf9;
+  border-radius: 16px; border: 2px solid var(--seam); box-shadow: 0 2px 0 var(--seam);
+  text-align: left; color: var(--royal); font-size: 17px; font-weight: bold; padding: 6px 10px;
+}
+.royal-choice b { display: grid; place-items: center; background: var(--wash); border-radius: 50%; width: 31px; height: 31px; flex: none; }
+.royal-choice:disabled { filter: grayscale(1); }
+.royal-choice:active { background: var(--wash); transform: translateY(2px); }
+.royal-tip { text-align: center; margin-top: 5px; font-size: 14px; }
+.royal-progress, .royal-gift, .royal-actions, .royal-set { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.royal-progress { flex-wrap: wrap; background: #fbe9d2; color: #845029; font-size: 14px; font-weight: bold; border-radius: 12px; padding: 8px 4px; }
+.royal-progress i { color: white; font-style: normal; text-shadow: 0 0 2px #995c21; }
+.royal-progress .lit { color: #f6ac18; }
+.royal-reveal { background: none; border: none; font-size: 14px; min-height: 44px; color: #745f7a; text-decoration: underline; text-underline-offset: 4px; }
+.royal-solution { border-radius: 15px; background: var(--wash); color: var(--royal); padding: 10px 14px; line-height: 1.6; }
+.royal-gift, .royal-set { font-weight: bold; }
+.royal-gift .asset { width: 52px; height: 52px; border-radius: 50%; }
+.royal-set .asset { width: 86px; height: 115px; border-radius: 10px; box-shadow: var(--shadow); }
+.royal-set b { display: block; color: #a64c71; font-size: 20px; }
+.royal-actions .btn { flex: 1; font-size: 16px; padding: 8px 4px; }
+.royal-preview .asset { width: min(60vw, 32dvh, 240px); height: auto; aspect-ratio: 3/4; margin: auto; border-radius: 12px; }
+.book-cell.festive .book-lock { top: auto; left: auto; bottom: 4px; right: 4px; }
+.book-cell.festive .book-lock .ui-icon { font-size: 28px !important; }
+@media (max-height: 680px) {
+  .royal-scene { height: 110px; }
+  .royal-intro { font-size: 12px; gap: 0; }
+  .royal-panel { gap: 5px; }
+  .royal-panel h3 { font-size: 16px; margin: 3px 0; }
+  .royal-choice { min-height: 44px; padding-block: 3px; }
+}
+.royal-result .royal-scene { height: clamp(100px, 16dvh, 135px); }
+.royal-result .royal-panel { gap: 6px; }
+.royal-result .royal-actions {
+  position: sticky; bottom: -14px; background: var(--cream); padding: 5px 0 max(6px, env(safe-area-inset-bottom));
+}
+@media (max-height: 720px) {
+  .royal-result .royal-set .asset { width: 60px; height: 80px; }
+  .royal-result .royal-gift .asset { height: 39px; width: 39px; }
+  .royal-result .royal-panel { gap: 4px; }
+  .royal-result .royal-solution { padding: 6px; font-size: 15px; }
+}
+@media (max-height: 610px) {
+  .royal-result .royal-scene { height: 80px; }
+  .royal-result .royal-intro { padding: 6px; }
+  .royal-result .royal-intro small { display: none; }
+  .royal-result .royal-progress { padding: 4px; font-size: 13px; }
+  .royal-result .royal-panel h3 { font-size: 15px; line-height: 1.3; }
+}

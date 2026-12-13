@@ -28,7 +28,10 @@
     out = out || {};
     if (look.setId) {
       const su = PG.Assets.setCard(look.setId);
-      if (su) { out.key = 'set'; return { url: su, filter: 'none', key: 'set' }; }
+      if (su) {
+        out.key = D.setById[look.setId].series === 'F' ? 'festive' : 'set';
+        return { url: su, filter: 'none', key: out.key };
+      }
     }
     const url = PG.Assets.heroine(look, out);
     return { url, filter: look.filter, key: out.key };

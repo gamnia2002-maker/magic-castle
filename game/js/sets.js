@@ -286,23 +286,33 @@
           h('b', { 'data-testid': 'book-count' }, `已收集 ${n} / ${D.SETS.length}`),
           h('button', { class: 'btn btn-soft btn-mini', 'data-action': 'book-back', onClick: () => { sh.close(); openHub(); } }, UI.label('◀ 返回'))),
       ]);
+      content.appendChild(PG.Royal.progress());
       const grid = h('div', { class: 'book-grid' });
       const worn = State.get().clothes.worn.set;
-      D.SETS.forEach((def) => {
+      const featured = D.SERIES.F.sets.map(id => D.setById[id]);
+      featured.concat(D.SETS.filter(def => def.series !== 'F')).forEach((def) => {
         const own = State.setOwned(def.id);
         const badges = [];
         if (own && worn === def.id) badges.push(h('span', { class: 'book-badge worn', title: '穿著中' }, UI.uiIcon('✅', 18)));
         if (own && State.get().sets.ballStars[def.id]) badges.push(h('span', { class: 'book-badge star', title: '舞會之星' }, UI.setuiIcon('medal_gold', '🏅', 22)));
         grid.appendChild(h('button', {
-          class: 'book-cell' + (own ? ' own' : ''), 'data-action': 'set-card-' + def.id, 'data-testid': 'book-cell-' + def.id, 'data-owned': own ? '1' : '0',
-          onClick: () => { if (own) { detail = def.id; render(); sh.body.scrollTop = 0; } else UI.toast('抽獎有機會得到喔～'); },
+          class: 'book-cell' + (def.series === 'F' ? ' festive' : '') + (own ? ' own' : ''), 'data-action': 'set-card-' + def.id, 'data-testid': 'book-cell-' + def.id, 'data-owned': own ? '1' : '0',
+          onClick: () => { if (own) { detail = def.id; render(); sh.body.scrollTop = 0; } else if (def.series === 'F') {
+            UI.modal({
+              title: def.name, cls: 'royal-preview',
+              body: h('div', null, UI.assetBox(PG.Assets.setCard(def.id), { emoji: def.emoji }),
+                h('p', null, def.desc), h('p', null, '皇家小學堂每答對 3 題就送一套節慶新衣，也可以在神秘抽獎抽到喔！'),
+                PG.Royal.progress()),
+              buttons: [{ label: '回收藏冊', cls: 'btn-soft' }],
+            });
+          } else UI.toast('抽獎有機會得到喔～'); },
         },
         h('div', { class: 'book-img' },
-          own ? UI.assetBox(PG.Assets.setCard(def.id), { emoji: def.emoji, label: def.name, colors: def.colors })
+          own || def.series === 'F' ? UI.assetBox(PG.Assets.setCard(def.id), { emoji: def.emoji, label: def.name, colors: def.colors })
             : UI.assetBox(PG.Assets.setSil(def.id), { emoji: '❓', colors: ['#e6e0ee', '#d9d2e6'] }),
           own ? null : h('div', { class: 'book-lock' }, UI.setuiIcon('ribbon_lock', '🔒', 56)),
           badges.length ? h('div', { class: 'book-badges' }, badges) : null),
-        h('b', { class: 'book-name' }, own ? def.name : '？？？')));
+        h('b', { class: 'book-name' }, own || def.series === 'F' ? def.name : '？？？')));
       });
       content.appendChild(grid);
       renderSeries();
@@ -482,10 +492,10 @@
       D.SETS.forEach((def) => {
         const own = State.setOwned(def.id);
         thumbs.appendChild(h('div', { class: 'draw-thumb' + (own ? ' own' : ''), 'data-owned': own ? '1' : '0', 'data-testid': 'draw-thumb-' + def.id },
-          h('div', { class: 'draw-thumb-img' }, own
+          h('div', { class: 'draw-thumb-img' }, own || def.series === 'F'
             ? UI.assetBox(PG.Assets.setCard(def.id), { emoji: def.emoji, colors: def.colors })
             : UI.assetBox(PG.Assets.setSil(def.id), { emoji: '❓', colors: ['#e6e0ee', '#d9d2e6'] })),
-          h('small', null, own ? def.name : '？？？')));
+          h('small', null, own || def.series === 'F' ? def.name : '？？？')));
       });
       if (all && !msg.textContent) msg.textContent = messageFor({ reason: 'all' });
     }
