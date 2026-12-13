@@ -19,7 +19,7 @@
   /* ---------- 基本設定 ---------- */
   const CONFIG = {
     title: '我的魔法城堡',
-    version: '1.9.0',
+    version: '1.10.0',
     saveKey: 'myMagicCastle.save.v2',
     defaultName: '艾琳',
     nameSuggestions: ['艾琳', '莉亞', '小花', '甜甜', '星語', '朵朵', '安安', '晴晴'],
@@ -311,6 +311,7 @@
     { id: 'deco_grand', name: '夢幻旋轉木馬王座', emoji: '🎠', price: 0, shop: false, rooms: PLAY_ROOMS.map((r) => r.type), size: 1.35 },
     { id: 'deco_series_c', name: '糖果花園涼亭', emoji: '🍭', price: 0, shop: false, rooms: PLAY_ROOMS.map((r) => r.type), size: 1.35 },
     { id: 'deco_series_d', name: '月光天鵝噴泉', emoji: '🦢', price: 0, shop: false, rooms: PLAY_ROOMS.map((r) => r.type), size: 1.35 },
+    { id: 'deco_series_f', name: '初雪水晶球', emoji: '❄️', price: 0, shop: false, rooms: PLAY_ROOMS.map((r) => r.type), size: 1.05 },
     { id: 'deco_series_e', name: '皇家寶石王座', emoji: '💎', price: 0, shop: false, rooms: PLAY_ROOMS.map((r) => r.type), size: 1.35 },
     { id: 'deco_final', name: '魔法城堡星願水晶塔', emoji: '🔮', price: 0, shop: false, rooms: PLAY_ROOMS.map((r) => r.type), size: 1.35 },
   ];
@@ -475,6 +476,7 @@
       { emoji: '👑', text: '從今以後，這座魔法城堡就是妳永遠的家。（彩蛋：仔細看看衣櫥，巫師留下了特別的禮物！）' },
     ],
     help: [
+      { icon: '👑', text: '蓋比歐王子和安琪拉公主會來城堡出題。點右下角的訪客，答對就能收到小物，每答對 3 題還能得到一套沒收集過的節慶套裝，直到集滿！' },
       { icon: '💌', text: '打開「來信」，幫妖精完成心願。每封回信都有 35 枚金幣，還有一小段故事！' },
       { icon: '🏰', text: '按金幣旁的「收合」放大房間。布置好第一間房，就能領養一隻寵物。' },
       { icon: '🧚', text: '點房間裡的妖精，可以接任務、玩小遊戲，完成就能拿到金幣。' },
@@ -534,6 +536,7 @@
     sleepwear: { crown: { x: 49, y: 8, w: 16 }, necklace: { x: 49, y: 23, w: 14 }, earrings: { x: 49, y: 19.5, w: 4.5, dx: 6.3 }, bracelet: { x: 37, y: 36, w: 6 } },
     veil: { crown: { x: 49, y: 8, w: 16 }, necklace: { x: 48, y: 22.5, w: 14 }, earrings: { x: 49, y: 19.5, w: 4.5, dx: 6.3 }, bracelet: { x: 46, y: 46, w: 6 } },
     // 套裝圖卡（sets.cards）專用，初始值 = daily；獨立一個 key，之後可單獨微調
+    festive: { crown: { x: 49, y: 6, w: 12 }, necklace: { x: 49, y: 21.5, w: 10 }, earrings: { x: 49, y: 17, w: 3.5, dx: 6.5 }, bracelet: { x: 44, y: 44.5, w: 6 } },
     set: { crown: { x: 49, y: 8, w: 16 }, necklace: { x: 47, y: 22.5, w: 14 }, earrings: { x: 49, y: 19.5, w: 4.5, dx: 6.3 }, bracelet: { x: 39, y: 45, w: 6 } },
   };
 
@@ -585,6 +588,14 @@
       pieces: ['crown-4-4', 'necklace-0-4', 'earrings-5-4', 'bracelet-0-4'], desc: '紅色到金色的羽毛一層一層，像火焰在跳舞。' },
     { id: 'rainbow', name: '彩虹寶石', series: 'E', emoji: '🌈', colors: ['#f6e4f4', '#dff0fb'],
       pieces: ['crown-2-0', 'necklace-4-0', 'earrings-4-0', 'bracelet-5-0'], desc: '七彩的寶石閃出一道道小彩虹，開心極了。' },
+    { id: 'noel', name: '聖誕鈴聲', series: 'F', emoji: '🎄', colors: ['#ffe0db', '#fbecd1'],
+      pieces: ['crown-0-0', 'necklace-1-0', 'earrings-2-0', 'bracelet-2-0'], desc: '紅絲絨滾上一圈白雪，轉個身，聖誕鈴聲就跟著響起。' },
+    { id: 'ginger', name: '薑餅甜心', series: 'F', emoji: '🍪', colors: ['#ffedda', '#ffd6cd'],
+      pieces: ['crown-3-0', 'necklace-0-0', 'earrings-1-0', 'bracelet-0-0'], desc: '粉紅格紋蝴蝶結下，薑餅人牽著手在裙襬上跳舞。' },
+    { id: 'butterfly', name: '藍蝶晨曦', series: 'F', emoji: '🦋', colors: ['#d9f5fb', '#dcdefb'],
+      pieces: ['crown-2-1', 'necklace-4-1', 'earrings-4-1', 'bracelet-4-1'], desc: '第一道晨光照進花園，藍蝴蝶悄悄停在裙上。' },
+    { id: 'lantern', name: '元宵花燈', series: 'F', emoji: '🏮', colors: ['#ddf3df', '#ffe1cc'],
+      pieces: ['crown-1-0', 'necklace-5-0', 'earrings-3-0', 'bracelet-3-0'], desc: '梅花開在碧綠的裙襬旁，小燈籠照亮了回城堡的路。' },
   ];
   /* 系列收藏：集滿該系列的套裝，可領一次裝飾（deco_*，加入家具收納箱，可放進任何房間） */
   const SERIES = {
@@ -593,10 +604,11 @@
     C: { id: 'C', name: '童話花園', sets: ['sakura', 'forest', 'candy'], deco: 'deco_series_c', decoName: '糖果花園涼亭' },
     D: { id: 'D', name: '月夜幻想', sets: ['swan', 'aurora', 'mermaid'], deco: 'deco_series_d', decoName: '月光天鵝噴泉' },
     E: { id: 'E', name: '皇家璀璨', sets: ['gold', 'amethyst', 'phoenix', 'rainbow'], deco: 'deco_series_e', decoName: '皇家寶石王座' },
+    F: { id: 'F', name: '節慶奇遇', sets: ['noel', 'ginger', 'butterfly', 'lantern'], deco: 'deco_series_f', decoName: '初雪水晶球' },
     GRAND: { id: 'GRAND', name: '全套收藏家', sets: ['starlight', 'pearl', 'snow', 'rose', 'spring'], deco: 'deco_grand', decoName: '夢幻旋轉木馬王座' }, // 原本的 5 套
-    FINAL: { id: 'FINAL', name: '傳說收藏家', sets: [], deco: 'deco_final', decoName: '魔法城堡星願水晶塔' }, // sets 在下面補成「全部 15 套」
+    FINAL: { id: 'FINAL', name: '傳說收藏家', sets: [], deco: 'deco_final', decoName: '魔法城堡星願水晶塔' }, // sets 在下面補成「原有 15 套」
   };
-  SERIES.FINAL.sets = SETS.map((s) => s.id);
+  SERIES.FINAL.sets = SETS.filter((s) => s.series !== 'F').map((s) => s.id);
   // 魔法鐘點／冷卻（Round 5）：每個小遊戲玩 plays 次後休息 lockMs
   const COOLDOWN_CONFIG = { plays: 5, lockMs: 5 * 60 * 1000 };
   // 英語小測驗（每個房間各一個，冷卻 key = "eng:<roomId>"）：每題答對 8 金幣，5 題全對 40 金幣

@@ -177,6 +177,7 @@
     PG.Castle.mount($('#scene'));
     PG.English.mountPill(); // 每個房間舞台上的「英語小測驗」小按鈕（必須在 Castle.mount 之後）
     PG.Visitor.mount();     // 來訪公主按鈕（放在英語小按鈕的正上方；要在 mountPill 之後）
+    PG.Royal.mount();
     buildDock();
     PG.Assets.load();
     PG.bus.on('assets', () => {

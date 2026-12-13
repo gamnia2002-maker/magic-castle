@@ -59,7 +59,7 @@
     function renderSets() {
       const owned = D.SETS.filter((x) => State.setOwned(x.id));
       if (!owned.length) {
-        list.appendChild(h('div', { class: 'empty' }, UI.setuiIcon('gift_box', '🎁', 56), h('p', null, '去抽獎得到第一套吧'),
+        list.appendChild(h('div', { class: 'empty' }, UI.setuiIcon('gift_box', '🎁', 56), h('p', null, '皇家小學堂答對 3 題就送節慶套裝，也可以抽獎喔！'),
           h('button', { class: 'btn btn-primary', 'data-action': 'wd-go-draw', onClick: () => { sh.close(); PG.Sets.openDraw(); } }, UI.label('🎁 去抽獎'))));
         return;
       }

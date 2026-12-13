@@ -142,6 +142,7 @@
     },
 
     /* Round 4 圖片（都回傳 url 或 null；null → 呼叫端用 emoji／placeholder） */
+    royal(kind) { return this.resolve(this.manifest && this.manifest.royal[kind]); },
     setCard(id) { const p = this.manifest && this.manifest.sets.cards[id]; return p && this.baseUrl ? this.resolve(p) : null; },
     setSil(id) { const p = this.manifest && this.manifest.sets.silhouettes[id]; return p && this.baseUrl ? this.resolve(p) : null; },
     ballBg() { const p = this.manifest && this.manifest.sets.ball_bg; return p && this.baseUrl ? this.resolve(p) : null; },
@@ -234,7 +235,7 @@
       });
       m.sets.ball_bg = str(json.sets.ball_bg);
     }
-    ['icons', 'jewelry', 'jewelry_worn', 'ui', 'setui', 'keepsake'].forEach((k) => {
+    ['icons', 'jewelry', 'jewelry_worn', 'ui', 'setui', 'keepsake', 'royal'].forEach((k) => {
       m[k] = {};
       if (isObj(json[k])) Object.keys(json[k]).forEach((id) => { const v = str(json[k][id]); if (v) m[k][id] = v; });
     });
@@ -272,6 +273,32 @@
     return out;
   }
 
+  // 每個存檔分開記錄題目、已試過的答案與領獎進度。
+  function sanitizeRoyal(raw) {
+    const r = isObj(raw) ? raw : {};
+    const kinds = ['math', 'nature'];
+    const out = {
+      nextAt: Math.max(0, num(r.nextAt, 0)), last: kinds.includes(r.last) ? r.last : '',
+      correct: Math.max(0, Math.floor(num(r.correct, 0))), pending: null,
+      seen: { math: [], nature: [] },
+    };
+    if (!PG.RoyalBank) return out;
+    for (const kind of kinds) {
+      const valid = n => Number.isInteger(n) && n >= 0 && n < PG.RoyalBank[kind].length;
+      if (r.seen && Array.isArray(r.seen[kind])) out.seen[kind] = [...new Set(r.seen[kind].filter(valid))];
+      const p = r.pending;
+      if (p && p.kind === kind && valid(p.index) && Array.isArray(p.order) &&
+          p.order.length === 3 && [0, 1, 2].every(n => p.order.includes(n))) {
+        out.pending = { kind, index: p.index, order: p.order.slice(), expires: Math.max(0, num(p.expires, 0)),
+          tried: [1, 2].filter(n => Array.isArray(p.tried) && p.tried.includes(n)) };
+      }
+    }
+    return out;
+  }
+
+  const pickOne = list => list[Math.floor(Math.random() * list.length)];
+  const royalSet = () => D.SERIES.F.sets.find(id => !State.setOwned(id));
+
   /** 來訪公主資料：pending 必須是已知的 visitor id；數字欄位非負整數 */
   function sanitizeVisitor(r) {
     const out = freshVisitor();
@@ -306,6 +333,7 @@
       english: { recent: [], played: 0, correctTotal: 0, goldTotal: 0 }, // Round 5：英語小測驗統計與最近出過的題目
       englishDaily: { date: '', earned: 0 },  // 英語小測驗每日金幣上限（台北日期；跨日自動歸零）
       pet: freshPet(),                         // v1.8：寵物
+      royal: sanitizeRoyal(),
       visitor: freshVisitor(),                 // v1.8：來訪公主（第二階段使用）
       cooldown: {},           // Round 5：小遊戲冷卻 { "task:<id>" | "eng:<roomId>": { plays, lockUntil(epoch ms) } }
       wizard: { done: {}, lastAt: 0 },
@@ -428,6 +456,7 @@
     s.english = sanitizeEnglish(raw.english);
     s.englishDaily = sanitizeEnglishDaily(raw.englishDaily);
     s.pet = sanitizePet(raw.pet);
+    s.royal = sanitizeRoyal(raw.royal);
     s.visitor = sanitizeVisitor(raw.visitor);
 
     if (isObj(raw.clothes)) {
@@ -771,6 +800,77 @@
     },
     /** 測試用：整包寫入（經過 sanitize）並存檔 */
     setPet(obj) { state.pet = sanitizePet(obj); changed('pet'); State.save(); return state.pet; },
+    /* 皇家小學堂。第一次 12～25 秒，之後每次隔 90～180 秒。 */
+    royalVisit() {
+      const r = state.royal;
+      if (r.pending) {
+        // 尚未點開的邀請停留 75 秒，開過的題目則保留到作答。
+        if (!r.pending.expires || State.now() < r.pending.expires) return r.pending;
+        State.royalAnswer(r.pending, null);
+        return null;
+      }
+      if (!r.nextAt) {
+        r.nextAt = State.now() + 12000 + Math.floor(Math.random() * 13001);
+        State.scheduleSave();
+      }
+      if (State.now() < r.nextAt) return null;
+      const kind = r.last ? (r.last === 'math' ? 'nature' : 'math') : pickOne(['math', 'nature']);
+      const all = PG.RoyalBank[kind].map((_, i) => i);
+      const seen = r.seen[kind];
+      const previous = seen[seen.length - 1];
+      if (seen.length === all.length) seen.length = 0;
+      const index = pickOne(all.filter(i => !seen.includes(i) && i !== previous));
+      seen.push(index);
+      const order = [0, 1, 2];
+      for (let i = order.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [order[i], order[j]] = [order[j], order[i]];
+      }
+      r.last = kind;
+      r.pending = { kind, index, order, tried: [], expires: State.now() + 75000 };
+      State.save();
+      return r.pending;
+    },
+    royalOpen(q) {
+      if (!q || !state || state.royal.pending !== q) return false;
+      q.expires = 0;
+      State.save();
+      return true;
+    },
+    royalProgress() {
+      const id = royalSet();
+      const correct = state.royal.correct;
+      return { correct, next: id && D.setById[id], remaining: 3 - correct % 3 };
+    },
+    // choice 為題庫內的選項編號，null 表示直接看解答。舊視窗不能重複領獎。
+    royalAnswer(question, choice) {
+      if (!state || !question || state.royal.pending !== question) return null;
+      const r = state.royal;
+      if (choice !== null && (!question.order.includes(choice) || question.tried.includes(choice))) return null;
+      if (choice !== null && choice !== 0) {
+        question.expires = 0;
+        question.tried.push(choice);
+        State.save();
+        return { retry: true };
+      }
+      r.pending = null;
+      r.nextAt = State.now() + 90000 + Math.floor(Math.random() * 90001);
+      const result = { correct: choice === 0 };
+      if (result.correct) {
+        r.correct++;
+        const keepsakes = state.sets.keepsakes;
+        const fresh = D.KEEPSAKES.filter(k => !keepsakes[k.id]);
+        const gift = result.gift = pickOne(fresh.length ? fresh : D.KEEPSAKES);
+        keepsakes[gift.id] = (keepsakes[gift.id] || 0) + 1;
+        state.gold += 10;
+        const id = royalSet();
+        if (id && r.correct % 3 === 0 && State.ownSet(id)) result.set = D.setById[id];
+      }
+      changed('royal');
+      State.save();
+      return result;
+    },
+
     /* ----- v1.8：來訪公主（時間一律用 State.now()，所以 advanceTime 有效、重新載入也算）----- */
     visitor() { return state.visitor; },
     /** 讓一位公主來訪（id 省略 = 隨機）。不檢查機率／冷卻（呼叫端自己檢查）。回傳 pending */

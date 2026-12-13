@@ -93,6 +93,7 @@
   "deco_grand": "furniture/deco_grand.png",
   "deco_series_c": "furniture/deco_series_c.png",
   "deco_series_d": "furniture/deco_series_d.png",
+  "deco_series_f": "keepsake/kp_snow_globe.png",
   "deco_series_e": "furniture/deco_series_e.png",
   "deco_final": "furniture/deco_final.png"
  },
@@ -394,7 +395,11 @@
    "sakura": "sets/card_sakura.jpg",
    "forest": "sets/card_forest.jpg",
    "candy": "sets/card_candy.jpg",
-   "aurora": "sets/card_aurora.jpg"
+   "aurora": "sets/card_aurora.jpg",
+   "noel": "sets/card_noel.webp",
+   "ginger": "sets/card_ginger.webp",
+   "butterfly": "sets/card_butterfly.webp",
+   "lantern": "sets/card_lantern.webp"
   },
   "silhouettes": {
    "starlight": "sets/sil_starlight.jpg",
@@ -495,6 +500,10 @@
   "visitors/visitor_3.png",
   "visitors/visitor_4.png"
  ],
+ "royal": {
+  "math": "visitors/gabriel.webp",
+  "nature": "visitors/angela.webp"
+ },
  "visitorsFull": [
   "visitors/visitor_1_full.png",
   "visitors/visitor_2_full.png",
