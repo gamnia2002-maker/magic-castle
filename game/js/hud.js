@@ -29,7 +29,7 @@
     if (look.setId) {
       const su = PG.Assets.setCard(look.setId);
       if (su) {
-        out.key = D.setById[look.setId].series === 'F' ? 'festive' : 'set';
+        out.key = D.setById[look.setId].quizOnly ? 'festive' : 'set';
         return { url: su, filter: 'none', key: out.key };
       }
     }
@@ -54,7 +54,7 @@
       // 顏色：遮罩只露出洋裝區塊，避免臉和頭髮也變色
       if (look.filter && look.filter !== 'none') addImg(frame, url, 'heroine-tint', look.filter);
       // 首飾層一定在染色層之上
-      frame.appendChild(jewelryLayer(worn || State.get().clothes.worn, out.key));
+      frame.appendChild(jewelryLayer(worn || State.get().clothes.worn, out.key, look.setId));
     } else if (look.filter && look.filter !== 'none') {
       // 沒有圖時，placeholder 也跟著變色讓小朋友看得出差別
       box.querySelector('.ph').style.filter = look.filter;
@@ -68,7 +68,7 @@
    * 座標是公主圖片的 %，圖層放在 .hframe（與圖片同矩形）。順序：項鍊、皇冠、耳環(左右)、手環。
    * manifest 沒有對應 PNG 就不畫。顏色用該衣物顏色款式的 hue-rotate。
    */
-  function jewelryLayer(worn, heroineKey) {
+  function jewelryLayer(worn, heroineKey, setId) {
     const table = D.HEROINE_JEWELRY[heroineKey] || D.HEROINE_JEWELRY.daily;
     const layer = h('div', { class: 'jlayer' });
     const add = (item, cat, side, x, y, w) => {
@@ -88,6 +88,8 @@
     };
     ['necklace', 'crown', 'earrings', 'bracelet'].forEach((cat) => {
       const item = D.clothingById[worn && worn[cat]];
+      // 頭套與舞帽已經畫在禮服上。
+      if (cat === 'crown' && (setId === 'deer' || setId === 'toy')) return;
       const t = table[cat];
       if (!item || !t) return;
       if (cat === 'earrings') {
@@ -114,7 +116,7 @@
       const ribbon = h('div', { class: 'card-ribbon' });
       const badges = h('div', { class: 'card-badges-wrap' });
       const petSlot = h('div', { class: 'pet-slot' }); // v1.8：寵物（圖卡右下角，點它換衣服）
-      const card = h('button', { class: 'princess-card', 'aria-label': '打開衣櫥', onClick: () => PG.Wardrobe.open() },
+      const card = h('button', { class: 'princess-card', 'aria-label': '欣賞套裝或打開衣櫥', onClick: () => PG.Sets.previewWorn() },
         h('span', { class: 'corner tl', 'aria-hidden': 'true' }),
         h('span', { class: 'corner tr', 'aria-hidden': 'true' }),
         h('span', { class: 'corner bl', 'aria-hidden': 'true' }),

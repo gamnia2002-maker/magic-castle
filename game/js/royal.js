@@ -103,7 +103,7 @@
         gift && h('div', { class: 'royal-gift' },
           UI.assetBox(Assets.keepsake(gift.id), { emoji: gift.emoji }), gift.name, UI.rewardChips({ gold: 10 })),
         set && h('div', { class: 'royal-set' },
-          UI.assetBox(Assets.setCard(set.id), { emoji: set.emoji }),
+          PG.Sets.zoomButton('gift-card', () => UI.assetBox(Assets.setCard(set.id), { emoji: set.emoji }), set.name),
           h('div', null, '獲得新套裝', h('b', null, set.name), '附四件配套首飾')),
         progress(),
         h('div', { class: 'royal-actions' },
