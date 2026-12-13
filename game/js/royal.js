@@ -52,7 +52,7 @@
     return h('div', { class: 'royal-progress' },
       next ? h('span', { 'aria-hidden': 'true' }, [0, 1, 2].map(i =>
         h('i', { class: i < 3 - remaining ? 'lit' : '' }, '★'))) : null,
-      next ? '再答對 ' + remaining + ' 題，獲得「' + next.name + '」' : '節慶套裝已集滿！累計答對 ' + correct + ' 題');
+      next ? '再答對 ' + remaining + ' 題，解鎖一套特別套裝' : '節慶套裝已集滿！累計答對 ' + correct + ' 題');
   }
 
   function open() {

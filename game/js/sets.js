@@ -19,7 +19,7 @@
     previewWorn() {
       const look = State.heroineLook();
       if (!look.setId) return PG.Wardrobe.open();
-      enlarge(look.label, () => PG.HUD.heroineArt(), () => PG.Wardrobe.open('closet', 'sets'), null, '打開衣櫥');
+      enlarge(look.label, () => PG.HUD.heroineArt(), () => PG.Wardrobe.open('closet', 'sets'), '打開衣櫥');
     },
   };
 
@@ -28,9 +28,7 @@
     return UI.assetBox(PG.Assets.setCard(def.id), { emoji: def.emoji, label: def.name, colors: def.colors });
   }
 
-  function enlarge(name, art, details, locked, actionText) {
-    const remaining = locked && State.royalProgress().remaining + 3 *
-      D.QUIZ_SETS.filter(s => !State.setOwned(s.id)).indexOf(locked);
+  function enlarge(name, art, details, actionText) {
     const buttons = [{ label: '返回', cls: 'btn-soft' }];
     if (details) buttons.push({ label: actionText || '套裝詳情與穿搭', cls: 'btn-primary', onClick: details });
     const frame = h('button', { class: 'zoom-picture', 'aria-label': '切換放大倍率', 'aria-pressed': 'false',
@@ -43,9 +41,7 @@
       } }, art());
     UI.modal({ title: name || '公主圖卡', cls: 'outfit-viewer', buttons,
       body: h('div', null, h('div', { class: 'zoom-pane' }, frame),
-        h('small', null, '點圖放大或縮小，放大後可滑動欣賞'),
-        locked && h('div', { class: 'quiz-only' }, '答題限定 · 蓋比歐王子與安琪拉公主',
-          h('div', { class: 'royal-progress' }, '再答對 ' + remaining + ' 題，解鎖這套禮服'))) });
+        h('small', null, '點圖放大或縮小，放大後可滑動欣賞')) });
   }
 
   function zoomButton(cls, art, name) {
@@ -329,19 +325,24 @@
         if (own && worn === def.id) badges.push(h('span', { class: 'book-badge worn', title: '穿著中' }, UI.uiIcon('✅', 18)));
         if (own && State.get().sets.ballStars[def.id]) badges.push(h('span', { class: 'book-badge star', title: '舞會之星' }, UI.setuiIcon('medal_gold', '🏅', 22)));
         grid.appendChild(h('button', {
-          class: 'book-cell' + (def.quizOnly ? ' festive' : '') + (own ? ' own' : ''), 'data-action': 'set-card-' + def.id, 'data-testid': 'book-cell-' + def.id, 'data-owned': own ? '1' : '0',
+          class: 'book-cell' + (own ? ' own' : ''), 'data-action': 'set-card-' + def.id, 'data-testid': 'book-cell-' + def.id, 'data-owned': own ? '1' : '0',
           onClick: () => {
-            if (!own && !def.quizOnly) return UI.toast('抽獎有機會得到喔～');
+            if (!own) {
+              if (!def.quizOnly) return UI.toast('抽獎有機會得到喔～');
+              const ahead = D.QUIZ_SETS.filter(s => !State.setOwned(s.id)).indexOf(def);
+              const need = State.royalProgress().remaining + 3 * ahead;
+              return UI.toast('皇家小學堂再答對 ' + need + ' 題，就能解鎖這套特別套裝！');
+            }
             const details = () => { detail = def.id; render(); sh.body.scrollTop = 0; };
-            enlarge(def.name, () => cardArt(def), own ? details : null, def.quizOnly && !own ? def : null);
+            enlarge(def.name, () => cardArt(def), details);
           },
         },
         h('div', { class: 'book-img' },
-          own || def.quizOnly ? UI.assetBox(PG.Assets.setCard(def.id), { emoji: def.emoji, label: def.name, colors: def.colors })
-            : UI.assetBox(PG.Assets.setSil(def.id), { emoji: '❓', colors: ['#e6e0ee', '#d9d2e6'] }),
+          own ? cardArt(def)
+            : UI.assetBox(PG.Assets.setSil(def.quizOnly ? 'rose' : def.id), { emoji: '❓', colors: ['#e6e0ee', '#d9d2e6'] }),
           own ? null : h('div', { class: 'book-lock' }, UI.setuiIcon('ribbon_lock', '🔒', 56)),
           badges.length ? h('div', { class: 'book-badges' }, badges) : null),
-        h('b', { class: 'book-name' }, own || def.quizOnly ? def.name : '？？？')));
+        h('b', { class: 'book-name' }, own ? def.name : def.quizOnly ? '特別套裝' : '？？？')));
       });
       content.appendChild(grid);
       renderSeries();

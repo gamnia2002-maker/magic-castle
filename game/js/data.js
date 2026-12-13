@@ -19,7 +19,7 @@
   /* ---------- 基本設定 ---------- */
   const CONFIG = {
     title: '我的魔法城堡',
-    version: '1.11.0',
+    version: '1.11.1',
     saveKey: 'myMagicCastle.save.v2',
     defaultName: '艾琳',
     nameSuggestions: ['艾琳', '莉亞', '小花', '甜甜', '星語', '朵朵', '安安', '晴晴'],

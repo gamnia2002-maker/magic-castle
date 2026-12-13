@@ -227,5 +227,3 @@
 }
 .zoom-picture { display: block; border: 0; width: 100%; aspect-ratio: 3/4; background: var(--cream); }
 .zoom-picture.magnified { width: 200%; cursor: zoom-out; }
-.quiz-only { margin-top: 5px; font-size: 14px; font-weight: bold; color: #844664; }
-.quiz-only .royal-progress { margin-top: 4px; }
