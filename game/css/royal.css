@@ -50,8 +50,6 @@
 .royal-set .asset { width: 86px; height: 115px; border-radius: 10px; box-shadow: var(--shadow); }
 .royal-set b { display: block; color: #a64c71; font-size: 20px; }
 .royal-actions .btn { flex: 1; font-size: 16px; padding: 8px 4px; }
-.book-cell.festive .book-lock { top: auto; left: auto; bottom: 4px; right: 4px; }
-.book-cell.festive .book-lock .ui-icon { font-size: 28px !important; }
 @media (max-height: 680px) {
   .royal-scene { height: 110px; }
   .royal-intro { font-size: 12px; gap: 0; }
