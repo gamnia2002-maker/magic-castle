@@ -22,12 +22,12 @@
 
     /** 條件達成時讓巫師現身在目前房間。always=true 則必定出現，否則依機率 */
     check(always) {
-      if (!State.has() || where || talking) return false;
+      if (!State.has() || PG.currentScreen !== 'main' || where || talking) return false;
       const ev = State.wizardPending();
       if (!ev) return false;
       if (!always && Math.random() > D.WIZARD.appearChance) return false;
       where = State.get().room;
-      UI.toast('🧙 好像有神祕的身影出現了…', 1800, 'top'); // 放在場景上方，不蓋住下方的巫師
+      if (!UI.topOverlay()) UI.toast('🧙 好像有神祕的身影出現了…', 1800, 'top'); // 放在場景上方，不蓋住下方的巫師
       PG.bus.emit('change', 'wizard-appear');
       return true;
     },
@@ -90,6 +90,8 @@
       line();
     });
   }
+
+  PG.bus.on('screen', name => { if (name !== 'main') where = null; });
 
   // 場景裡的巫師（點了才開啟對話）
   PG.bus.on('stage', ({ layer, roomId }) => {
