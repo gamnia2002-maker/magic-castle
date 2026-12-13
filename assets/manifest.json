@@ -93,6 +93,7 @@
   "deco_grand": "furniture/deco_grand.png",
   "deco_series_c": "furniture/deco_series_c.png",
   "deco_series_d": "furniture/deco_series_d.png",
+  "deco_series_g": "keepsake/kp_music_box.png",
   "deco_series_f": "keepsake/kp_snow_globe.png",
   "deco_series_e": "furniture/deco_series_e.png",
   "deco_final": "furniture/deco_final.png"
@@ -399,7 +400,10 @@
    "noel": "sets/card_noel.webp",
    "ginger": "sets/card_ginger.webp",
    "butterfly": "sets/card_butterfly.webp",
-   "lantern": "sets/card_lantern.webp"
+   "lantern": "sets/card_lantern.webp",
+   "deer": "sets/card_deer.webp",
+   "frost": "sets/card_frost.webp",
+   "toy": "sets/card_toy.webp"
   },
   "silhouettes": {
    "starlight": "sets/sil_starlight.jpg",

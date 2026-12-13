@@ -15,16 +15,50 @@
 
   const Sets = PG.Sets = {
     ballJitter: null, // 測試用：強制舞會評審的個人加減分（null = 隨機）
-    openHub, openDraw, openBook, openBall, updateBadge,
+    openHub, openDraw, openBook, openBall, updateBadge, zoomButton,
+    previewWorn() {
+      const look = State.heroineLook();
+      if (!look.setId) return PG.Wardrobe.open();
+      enlarge(look.label, () => PG.HUD.heroineArt(), () => PG.Wardrobe.open('closet', 'sets'), null, '打開衣櫥');
+    },
   };
 
   /* ---------------- 小工具 ---------------- */
+  function cardArt(def) {
+    return UI.assetBox(PG.Assets.setCard(def.id), { emoji: def.emoji, label: def.name, colors: def.colors });
+  }
+
+  function enlarge(name, art, details, locked, actionText) {
+    const remaining = locked && State.royalProgress().remaining + 3 *
+      D.QUIZ_SETS.filter(s => !State.setOwned(s.id)).indexOf(locked);
+    const buttons = [{ label: '返回', cls: 'btn-soft' }];
+    if (details) buttons.push({ label: actionText || '套裝詳情與穿搭', cls: 'btn-primary', onClick: details });
+    const frame = h('button', { class: 'zoom-picture', 'aria-label': '切換放大倍率', 'aria-pressed': 'false',
+      onClick: () => {
+        const large = frame.classList.toggle('magnified');
+        frame.setAttribute('aria-pressed', String(large));
+        const pane = frame.parentElement;
+        pane.scrollLeft = (pane.scrollWidth - pane.clientWidth) / 2;
+        pane.scrollTop = 0;
+      } }, art());
+    UI.modal({ title: name || '公主圖卡', cls: 'outfit-viewer', buttons,
+      body: h('div', null, h('div', { class: 'zoom-pane' }, frame),
+        h('small', null, '點圖放大或縮小，放大後可滑動欣賞'),
+        locked && h('div', { class: 'quiz-only' }, '答題限定 · 蓋比歐王子與安琪拉公主',
+          h('div', { class: 'royal-progress' }, '再答對 ' + remaining + ' 題，解鎖這套禮服'))) });
+  }
+
+  function zoomButton(cls, art, name) {
+    return h('button', { class: cls + ' zoom-open', 'aria-label': '放大' + (name || '公主圖卡'),
+      onClick: () => enlarge(name, art) }, art());
+  }
+
   const ownedCount = () => D.SETS.filter((s) => State.setOwned(s.id)).length;
   const sIcon = (id, emoji, size) => UI.setuiIcon(id, emoji, size);
 
   /** 抽獎檢查失敗時的友善訊息 */
   function messageFor(chk) {
-    if (chk.reason === 'all') return `全部 ${D.SETS.length} 套都收集完成啦，太厲害了！`;
+    if (chk.reason === 'all') return `抽獎的 ${D.DRAW_SETS.length} 套已集滿！`;
     if (chk.reason === 'tickets') return `還沒有抽獎券喔～再完成 ${chk.need} 個任務就會有一張！`;
     if (chk.reason === 'gold') return `金幣還差 ${chk.short} 枚～先去賺一些吧！`;
     return '';
@@ -34,7 +68,7 @@
   function updateBadge() {
     const el = root.document.querySelector('.dock-btn[data-action="sets-hub"] .dock-badge');
     if (!el) return;
-    el.hidden = !(State.has() && (State.tickets() > 0 || State.invites() > 0 || claimable()));
+    el.hidden = !(State.has() && ((State.tickets() > 0 && !State.drawComplete()) || State.invites() > 0 || claimable()));
   }
   /** 有任何一個系列集滿、還沒領取獎勵 */
   function claimable() {
@@ -60,9 +94,9 @@
     }, h('span', { class: 'hub-art' }, sIcon(iconId, emoji, 58)),
     h('span', { class: 'hub-info' }, h('b', null, title), lines.map((t) => h('small', null, t))),
     dot ? h('span', { class: 'hub-dot', 'aria-label': '有獎勵可以領取' }) : null);
-    const all = State.allSetsOwned();
+    const all = State.drawComplete();
     UI.append(box, [
-      card('hub-draw', 'draw_machine', '🎰', '神秘抽獎', [`抽獎券 ×${State.tickets()}`, all ? '全部收集完成！' : '每次都有機會抽到套裝喔！'], openDraw),
+      card('hub-draw', 'draw_machine', '🎰', '神秘抽獎', [`抽獎券 ×${State.tickets()}`, all ? '抽獎套裝已集滿！' : '每次都有機會抽到套裝喔！'], openDraw),
       card('hub-book', 'book_closed', '📖', '套裝收藏冊', [`已收集 ${ownedCount()}/${D.SETS.length} 套`], () => openBook(), claimable()),
       card('hub-ball', 'ball_invite', '💌', '舞會時間', [`舞會邀請函 ×${State.invites()}`], openBall, State.invites() > 0),
     ]);
@@ -138,7 +172,7 @@
           h('span', null, '舞會邀請函 ', h('b', { 'data-testid': 'ball-invites' }, '×' + inv))),
         inv < 1 ? h('div', { class: 'ball-msg' }, `再完成 ${State.inviteNeed()} 個任務就有新的邀請函！`) : null,
         h('div', { class: 'ball-main' },
-          h('div', { class: 'ball-card', 'data-testid': 'ball-card' }, PG.HUD.heroineArt(worn(), 'ball-art')),
+          zoomButton('ball-card', () => PG.HUD.heroineArt(worn(), 'ball-art'), State.heroineLook(worn()).label),
           check),
         h('div', { class: 'ball-buttons' },
           startBtn,
@@ -289,30 +323,25 @@
       content.appendChild(PG.Royal.progress());
       const grid = h('div', { class: 'book-grid' });
       const worn = State.get().clothes.worn.set;
-      const featured = D.SERIES.F.sets.map(id => D.setById[id]);
-      featured.concat(D.SETS.filter(def => def.series !== 'F')).forEach((def) => {
+      D.QUIZ_SETS.concat(D.DRAW_SETS).forEach((def) => {
         const own = State.setOwned(def.id);
         const badges = [];
         if (own && worn === def.id) badges.push(h('span', { class: 'book-badge worn', title: '穿著中' }, UI.uiIcon('✅', 18)));
         if (own && State.get().sets.ballStars[def.id]) badges.push(h('span', { class: 'book-badge star', title: '舞會之星' }, UI.setuiIcon('medal_gold', '🏅', 22)));
         grid.appendChild(h('button', {
-          class: 'book-cell' + (def.series === 'F' ? ' festive' : '') + (own ? ' own' : ''), 'data-action': 'set-card-' + def.id, 'data-testid': 'book-cell-' + def.id, 'data-owned': own ? '1' : '0',
-          onClick: () => { if (own) { detail = def.id; render(); sh.body.scrollTop = 0; } else if (def.series === 'F') {
-            UI.modal({
-              title: def.name, cls: 'royal-preview',
-              body: h('div', null, UI.assetBox(PG.Assets.setCard(def.id), { emoji: def.emoji }),
-                h('p', null, def.desc), h('p', null, '皇家小學堂每答對 3 題就送一套節慶新衣，也可以在神秘抽獎抽到喔！'),
-                PG.Royal.progress()),
-              buttons: [{ label: '回收藏冊', cls: 'btn-soft' }],
-            });
-          } else UI.toast('抽獎有機會得到喔～'); },
+          class: 'book-cell' + (def.quizOnly ? ' festive' : '') + (own ? ' own' : ''), 'data-action': 'set-card-' + def.id, 'data-testid': 'book-cell-' + def.id, 'data-owned': own ? '1' : '0',
+          onClick: () => {
+            if (!own && !def.quizOnly) return UI.toast('抽獎有機會得到喔～');
+            const details = () => { detail = def.id; render(); sh.body.scrollTop = 0; };
+            enlarge(def.name, () => cardArt(def), own ? details : null, def.quizOnly && !own ? def : null);
+          },
         },
         h('div', { class: 'book-img' },
-          own || def.series === 'F' ? UI.assetBox(PG.Assets.setCard(def.id), { emoji: def.emoji, label: def.name, colors: def.colors })
+          own || def.quizOnly ? UI.assetBox(PG.Assets.setCard(def.id), { emoji: def.emoji, label: def.name, colors: def.colors })
             : UI.assetBox(PG.Assets.setSil(def.id), { emoji: '❓', colors: ['#e6e0ee', '#d9d2e6'] }),
           own ? null : h('div', { class: 'book-lock' }, UI.setuiIcon('ribbon_lock', '🔒', 56)),
           badges.length ? h('div', { class: 'book-badges' }, badges) : null),
-        h('b', { class: 'book-name' }, own || def.series === 'F' ? def.name : '？？？')));
+        h('b', { class: 'book-name' }, own || def.quizOnly ? def.name : '？？？')));
       });
       content.appendChild(grid);
       renderSeries();
@@ -401,7 +430,7 @@
           h('button', { class: 'btn btn-soft btn-mini', 'data-action': 'detail-back', onClick: () => { detail = null; render(); } }, UI.label('◀ 返回')),
           h('b', null, def.name)),
         h('div', { class: 'detail', 'data-testid': 'set-detail-' + id },
-          h('div', { class: 'detail-card' }, UI.assetBox(PG.Assets.setCard(id), { emoji: def.emoji, label: def.name, colors: def.colors })),
+          zoomButton('detail-card', () => cardArt(def), def.name),
           h('p', { class: 'detail-desc' }, def.desc),
           h('ul', { class: 'pieces' }, pieces),
           h('div', { class: 'detail-buttons' },
@@ -473,7 +502,7 @@
         h('span', { class: 'chip draw-chip chip-gold' }, '每次 ', UI.uiIcon('🪙', 18), ' ', cost),
         h('span', { class: 'chip draw-chip' }, '現有 ', UI.uiIcon('🪙', 18), ' ', goldNow)),
       thumbs,
-      h('p', { class: 'draw-note' }, `每完成 ${SC.ticketEvery} 個任務得 1 張抽獎券；用金幣和抽獎券抽套裝。`),
+      h('p', { class: 'draw-note' }, `每完成 ${SC.ticketEvery} 個任務得 1 張抽獎券；節慶套裝只能在皇家小學堂答題取得。`),
     ]);
     sh.el.appendChild(h('div', { class: 'draw-footer' },
       msg,
@@ -486,16 +515,16 @@
     function render() {
       tickets.textContent = '×' + State.tickets();
       goldNow.textContent = String(State.get().gold);
-      const all = State.allSetsOwned();
+      const all = State.drawComplete();
       goBtn.disabled = busy || all;
       clear(thumbs);
-      D.SETS.forEach((def) => {
+      D.DRAW_SETS.forEach((def) => {
         const own = State.setOwned(def.id);
         thumbs.appendChild(h('div', { class: 'draw-thumb' + (own ? ' own' : ''), 'data-owned': own ? '1' : '0', 'data-testid': 'draw-thumb-' + def.id },
-          h('div', { class: 'draw-thumb-img' }, own || def.series === 'F'
+          h('div', { class: 'draw-thumb-img' }, own
             ? UI.assetBox(PG.Assets.setCard(def.id), { emoji: def.emoji, colors: def.colors })
             : UI.assetBox(PG.Assets.setSil(def.id), { emoji: '❓', colors: ['#e6e0ee', '#d9d2e6'] })),
-          h('small', null, own || def.series === 'F' ? def.name : '？？？')));
+          h('small', null, own ? def.name : '？？？')));
       });
       if (all && !msg.textContent) msg.textContent = messageFor({ reason: 'all' });
     }
@@ -566,7 +595,7 @@
     const m = UI.modal({
       title: '新套裝！', cls: 'sets-reveal', dismissible: false,
       body: h('div', { class: 'reveal', 'data-testid': 'reveal-set', dataset: { set: def.id } },
-        h('div', { class: 'reveal-card' }, UI.assetBox(PG.Assets.setCard(def.id), { emoji: def.emoji, label: def.name, colors: def.colors })),
+        zoomButton('reveal-card', () => cardArt(def), def.name),
         h('h3', { class: 'reveal-name' }, def.name),
         h('p', { class: 'reveal-desc' }, def.desc),
         h('p', { class: 'reveal-sub' }, '配套的皇冠、項鍊、耳環、手環也一起放進衣櫥囉！')),

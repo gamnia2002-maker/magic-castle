@@ -206,3 +206,26 @@
 @media (min-width: 500px) and (min-height: 700px) { .book-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
 /* 桌機：抽獎畫面、衣櫥套裝格子可以放寬 */
+
+/* 套裝圖鑑與試穿共用大圖，保留衣櫥目前的試穿組合。 */
+.zoom-open, .zoom-picture { padding: 0; cursor: zoom-in; }
+.zoom-open { position: relative; }
+.zoom-open::after {
+  content: '＋'; position: absolute; right: 3px; bottom: 3px; width: 23px; height: 23px;
+  color: var(--ink); background: #fffaf0ee; border-radius: 50%; font: bold 19px/23px var(--font);
+  box-shadow: 0 1px 4px #59324555; pointer-events: none;
+}
+.gift-card { border: none; border-radius: 10px; }
+.outfit-viewer { padding: 10px 8px; max-height: 100%; max-width: 410px; }
+.outfit-viewer .modal-title { padding-inline: 34px; }
+.outfit-viewer .modal-buttons { margin-top: 6px; }
+.outfit-viewer .btn { padding-inline: 10px; font-size: 15px; }
+.zoom-pane {
+  margin: 0 auto 4px; width: min(100%, max(180px, calc(75dvh - 191px)));
+  aspect-ratio: 3/4; overflow: auto; overscroll-behavior: contain;
+  border-radius: 12px; touch-action: pan-x pan-y; scrollbar-width: none;
+}
+.zoom-picture { display: block; border: 0; width: 100%; aspect-ratio: 3/4; background: var(--cream); }
+.zoom-picture.magnified { width: 200%; cursor: zoom-out; }
+.quiz-only { margin-top: 5px; font-size: 14px; font-weight: bold; color: #844664; }
+.quiz-only .royal-progress { margin-top: 4px; }

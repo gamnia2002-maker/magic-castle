@@ -297,7 +297,7 @@
   }
 
   const pickOne = list => list[Math.floor(Math.random() * list.length)];
-  const royalSet = () => D.SERIES.F.sets.find(id => !State.setOwned(id));
+  const royalSet = () => D.QUIZ_SETS.find(s => !State.setOwned(s.id))?.id;
 
   /** 來訪公主資料：pending 必須是已知的 visitor id；數字欄位非負整數 */
   function sanitizeVisitor(r) {
@@ -1018,6 +1018,7 @@
     setsState() { return state.sets; },
     tickets() { return state.sets.tickets; },
     setOwned(id) { return state.sets.owned.indexOf(id) >= 0; },
+    drawComplete() { return D.DRAW_SETS.every(x => State.setOwned(x.id)); },
     allSetsOwned() { return D.SETS.every((x) => State.setOwned(x.id)); },
     /** 完成任務計數：每次 +1（含重玩）；每 ticketEvery 次給 1 張券。不自行 changed()（由呼叫端決定）；有新券時發 bus 'ticket' */
     addCompletion(n) {
@@ -1070,7 +1071,7 @@
     /** 抽之前的檢查（順序固定）：全收集 → 沒券 → 金幣不夠 → ok */
     canDraw() {
       const SC = D.SETS_CONFIG;
-      if (State.allSetsOwned()) return { ok: false, reason: 'all' };
+      if (State.drawComplete()) return { ok: false, reason: 'all' };
       if (state.sets.tickets < 1) return { ok: false, reason: 'tickets', need: State.ticketNeed() };
       if (state.gold < SC.drawCost) return { ok: false, reason: 'gold', short: SC.drawCost - state.gold };
       return { ok: true };
@@ -1093,7 +1094,7 @@
       else isSet = Math.random() < SC.setChance; // v1.8 起不再有保底：每次都是 setChance 的機率
       let res;
       if (isSet) {
-        const pool = D.SETS.filter((x) => !State.setOwned(x.id));
+        const pool = D.DRAW_SETS.filter((x) => !State.setOwned(x.id));
         const pick = pool[Math.floor(Math.random() * pool.length)];
         state.sets.pityMisses = 0;
         State.ownSet(pick.id);

@@ -19,7 +19,7 @@ test('all 48 questions have three different choices, an explanation and working 
   }
   assert.equal(prompts.size, 48);
   const assets = [manifest.royal.math, manifest.royal.nature, manifest.furniture.deco_series_f,
-    ...d.SERIES.F.sets.map(id => manifest.sets.cards[id])];
+    ...d.QUIZ_SETS.map(s => manifest.sets.cards[s.id]), manifest.furniture.deco_series_g];
   for (const file of assets) assert.ok(fs.statSync(path.join(__dirname, '../assets', file)).size > 0);
 });
 
@@ -85,8 +85,8 @@ test('guests alternate, exhaust both banks, pay once, grant full wearable sets a
     gifts.add(result.gift.id);
     assert.equal(gifts.size, Math.min(i, d.KEEPSAKES.length));
     assert.equal(s.royalProgress().correct, i);
-    if (i <= 12 && i % 3 === 0) {
-      const id = d.SERIES.F.sets[i / 3 - 1];
+    if (i <= 21 && i % 3 === 0) {
+      const id = d.QUIZ_SETS[i / 3 - 1].id;
       assert.equal(result.set.id, id);
       assert.ok(s.wearSet(id));
       assert.equal(s.wearSetPieces(id), 4);
@@ -95,9 +95,10 @@ test('guests alternate, exhaust both banks, pay once, grant full wearable sets a
   }
   assert.equal(seen.size, 48);
   assert.ok(s.claimSeries('F').ok);
+  assert.ok(s.claimSeries("G").ok);
   assert.ok(s.load());
   assert.ok(!s.claimSeries('F').ok);
-  assert.equal(s.get().clothes.worn.set, 'lantern');
+  assert.equal(s.get().clothes.worn.set, "toy");
   assert.equal(s.get().gold, d.CONFIG.startGold + 480);
   s.advanceTime(181000);
   assert.ok(s.royalVisit());
@@ -120,4 +121,35 @@ test('reveals are free of penalties and already owned sets are skipped', () => {
   }
   assert.ok(s.setOwned('ginger'));
   assert.equal(s.royalProgress().next.id, 'butterfly');
+});
+
+test('draws exclude every quiz outfit and stop charging at 15 regular sets', () => {
+  const { State: s, DATA: d } = castle();
+  s.newGame('春天');
+  s.addGold(5000);
+  s.giveTickets(20);
+  s.forceDraw(Array(20).fill('set'));
+  const exclusive = ['noel', 'ginger', 'butterfly', 'lantern', 'deer', 'frost', 'toy'];
+  assert.deepEqual(Array.from(d.QUIZ_SETS, x => x.id), exclusive);
+  for (let i = 0; i < 15; i++) assert.ok(!exclusive.includes(s.doDraw().set.id));
+  assert.ok(s.drawComplete());
+  assert.ok(!s.allSetsOwned());
+  const before = JSON.stringify(s.get());
+  assert.equal(s.doDraw().reason, 'all');
+  assert.equal(JSON.stringify(s.get()), before);
+});
+
+test('returning collectors retain four outfits and the next milestone grants the reindeer hood', () => {
+  const { State: s, DATA: d } = castle();
+  s.newGame('冬天');
+  d.SERIES.F.sets.forEach(id => s.ownSet(id));
+  assert.ok(s.claimSeries('F').ok);
+  s.get().royal.correct = 14;
+  s.save();
+  s.load();
+  assert.ok(s.seriesProgress('F').claimed);
+  s.royalVisit();
+  s.advanceTime(26000);
+  assert.equal(s.royalAnswer(s.royalVisit(), 0).set.id, 'deer');
+  assert.equal(s.get().sets.owned.length, 5);
 });

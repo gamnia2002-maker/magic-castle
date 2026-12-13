@@ -19,7 +19,7 @@
   /* ---------- 基本設定 ---------- */
   const CONFIG = {
     title: '我的魔法城堡',
-    version: '1.10.0',
+    version: '1.11.0',
     saveKey: 'myMagicCastle.save.v2',
     defaultName: '艾琳',
     nameSuggestions: ['艾琳', '莉亞', '小花', '甜甜', '星語', '朵朵', '安安', '晴晴'],
@@ -311,6 +311,7 @@
     { id: 'deco_grand', name: '夢幻旋轉木馬王座', emoji: '🎠', price: 0, shop: false, rooms: PLAY_ROOMS.map((r) => r.type), size: 1.35 },
     { id: 'deco_series_c', name: '糖果花園涼亭', emoji: '🍭', price: 0, shop: false, rooms: PLAY_ROOMS.map((r) => r.type), size: 1.35 },
     { id: 'deco_series_d', name: '月光天鵝噴泉', emoji: '🦢', price: 0, shop: false, rooms: PLAY_ROOMS.map((r) => r.type), size: 1.35 },
+    { id: 'deco_series_g', name: '聖誕音樂盒', emoji: '🎵', price: 0, shop: false, rooms: PLAY_ROOMS.map((r) => r.type), size: 1.05 },
     { id: 'deco_series_f', name: '初雪水晶球', emoji: '❄️', price: 0, shop: false, rooms: PLAY_ROOMS.map((r) => r.type), size: 1.05 },
     { id: 'deco_series_e', name: '皇家寶石王座', emoji: '💎', price: 0, shop: false, rooms: PLAY_ROOMS.map((r) => r.type), size: 1.35 },
     { id: 'deco_final', name: '魔法城堡星願水晶塔', emoji: '🔮', price: 0, shop: false, rooms: PLAY_ROOMS.map((r) => r.type), size: 1.35 },
@@ -476,7 +477,7 @@
       { emoji: '👑', text: '從今以後，這座魔法城堡就是妳永遠的家。（彩蛋：仔細看看衣櫥，巫師留下了特別的禮物！）' },
     ],
     help: [
-      { icon: '👑', text: '蓋比歐王子和安琪拉公主會來城堡出題。點右下角的訪客，答對就能收到小物，每答對 3 題還能得到一套沒收集過的節慶套裝，直到集滿！' },
+      { icon: '👑', text: '蓋比歐王子和安琪拉公主會來城堡出題。點右下角的訪客，答對就能收到小物，只有在皇家小學堂，每答對 3 題就能得到一套沒收集過的節慶套裝，直到集滿！' },
       { icon: '💌', text: '打開「來信」，幫妖精完成心願。每封回信都有 35 枚金幣，還有一小段故事！' },
       { icon: '🏰', text: '按金幣旁的「收合」放大房間。布置好第一間房，就能領養一隻寵物。' },
       { icon: '🧚', text: '點房間裡的妖精，可以接任務、玩小遊戲，完成就能拿到金幣。' },
@@ -485,7 +486,7 @@
       { icon: '👆', text: '用手指按住家具拖曳可以移動，放得越後面越小；拖到下方「收納」區，或點家具再按「收納」，就能收回箱子。' },
       { icon: '⭐', text: '把一個房間的 6 件專屬家具全部擺好，就會「布置完成」，妖精會送妳特別的禮物！' },
       { icon: '⬆️', text: '左右箭頭換房間；在大廳走廊可以上樓，二樓、三樓用樓梯按鈕上下。點上方的房間名稱可以打開城堡地圖。' },
-      { icon: '👗', text: '點公主的圖卡可以打開衣櫥換衣服，穿得越漂亮魅力越高！' },
+      { icon: '👗', text: '穿著套裝時，點公主圖卡可以放大欣賞，再點「打開衣櫥」換裝。' },
       { icon: '💾', text: '遊戲會自動存檔。「設定」可以手動存檔，回到標題就能切換公主或備份。' },
     ],
   };
@@ -588,15 +589,23 @@
       pieces: ['crown-4-4', 'necklace-0-4', 'earrings-5-4', 'bracelet-0-4'], desc: '紅色到金色的羽毛一層一層，像火焰在跳舞。' },
     { id: 'rainbow', name: '彩虹寶石', series: 'E', emoji: '🌈', colors: ['#f6e4f4', '#dff0fb'],
       pieces: ['crown-2-0', 'necklace-4-0', 'earrings-4-0', 'bracelet-5-0'], desc: '七彩的寶石閃出一道道小彩虹，開心極了。' },
-    { id: 'noel', name: '聖誕鈴聲', series: 'F', emoji: '🎄', colors: ['#ffe0db', '#fbecd1'],
+    { id: 'noel', name: '聖誕鈴聲', series: 'F', quizOnly: true, emoji: '🎄', colors: ['#ffe0db', '#fbecd1'],
       pieces: ['crown-0-0', 'necklace-1-0', 'earrings-2-0', 'bracelet-2-0'], desc: '紅絲絨滾上一圈白雪，轉個身，聖誕鈴聲就跟著響起。' },
-    { id: 'ginger', name: '薑餅甜心', series: 'F', emoji: '🍪', colors: ['#ffedda', '#ffd6cd'],
+    { id: 'ginger', name: '薑餅甜心', series: 'F', quizOnly: true, emoji: '🍪', colors: ['#ffedda', '#ffd6cd'],
       pieces: ['crown-3-0', 'necklace-0-0', 'earrings-1-0', 'bracelet-0-0'], desc: '粉紅格紋蝴蝶結下，薑餅人牽著手在裙襬上跳舞。' },
-    { id: 'butterfly', name: '藍蝶晨曦', series: 'F', emoji: '🦋', colors: ['#d9f5fb', '#dcdefb'],
+    { id: 'butterfly', name: '藍蝶晨曦', series: 'F', quizOnly: true, emoji: '🦋', colors: ['#d9f5fb', '#dcdefb'],
       pieces: ['crown-2-1', 'necklace-4-1', 'earrings-4-1', 'bracelet-4-1'], desc: '第一道晨光照進花園，藍蝴蝶悄悄停在裙上。' },
-    { id: 'lantern', name: '元宵花燈', series: 'F', emoji: '🏮', colors: ['#ddf3df', '#ffe1cc'],
+    { id: 'lantern', name: '元宵花燈', series: 'F', quizOnly: true, emoji: '🏮', colors: ['#ddf3df', '#ffe1cc'],
       pieces: ['crown-1-0', 'necklace-5-0', 'earrings-3-0', 'bracelet-3-0'], desc: '梅花開在碧綠的裙襬旁，小燈籠照亮了回城堡的路。' },
+    { id: 'deer', name: '麋鹿小鈴鐺', series: 'G', quizOnly: true, emoji: '🦌', colors: ['#f3d7ae', '#fff7eb'],
+      pieces: ['crown-3-0', 'necklace-1-0', 'earrings-2-0', 'bracelet-1-0'], desc: '戴上毛茸茸的麋鹿頭套，讓小鈴鐺帶路，一起去送禮物！' },
+    { id: 'frost', name: '雪夜星願', series: 'G', quizOnly: true, emoji: '❄️', colors: ['#dfedff', '#99aed9'],
+      pieces: ['crown-4-1', 'necklace-2-1', 'earrings-4-1', 'bracelet-4-1'], desc: '雪花飄落在深藍裙襬，平安夜的小村莊亮起一盞盞燈。' },
+    { id: 'toy', name: '胡桃鉗舞會', series: 'G', quizOnly: true, emoji: '🎼', colors: ['#ffcfc0', '#ffefc4'],
+      pieces: ['crown-2-0', 'necklace-0-0', 'earrings-0-0', 'bracelet-3-0'], desc: '金色編繩配上紅舞鞋，跟著胡桃鉗的旋律轉一圈！' },
   ];
+  const QUIZ_SETS = SETS.filter(s => s.quizOnly);
+  const DRAW_SETS = SETS.filter(s => !s.quizOnly);
   /* 系列收藏：集滿該系列的套裝，可領一次裝飾（deco_*，加入家具收納箱，可放進任何房間） */
   const SERIES = {
     A: { id: 'A', name: '夜與水之歌', sets: ['starlight', 'pearl', 'snow'], deco: 'deco_series_a', decoName: '星光水晶噴泉' },
@@ -605,10 +614,11 @@
     D: { id: 'D', name: '月夜幻想', sets: ['swan', 'aurora', 'mermaid'], deco: 'deco_series_d', decoName: '月光天鵝噴泉' },
     E: { id: 'E', name: '皇家璀璨', sets: ['gold', 'amethyst', 'phoenix', 'rainbow'], deco: 'deco_series_e', decoName: '皇家寶石王座' },
     F: { id: 'F', name: '節慶奇遇', sets: ['noel', 'ginger', 'butterfly', 'lantern'], deco: 'deco_series_f', decoName: '初雪水晶球' },
+    G: { id: 'G', name: '聖誕奇遇', sets: ['deer', 'frost', 'toy'], deco: 'deco_series_g', decoName: '聖誕音樂盒' },
     GRAND: { id: 'GRAND', name: '全套收藏家', sets: ['starlight', 'pearl', 'snow', 'rose', 'spring'], deco: 'deco_grand', decoName: '夢幻旋轉木馬王座' }, // 原本的 5 套
     FINAL: { id: 'FINAL', name: '傳說收藏家', sets: [], deco: 'deco_final', decoName: '魔法城堡星願水晶塔' }, // sets 在下面補成「原有 15 套」
   };
-  SERIES.FINAL.sets = SETS.filter((s) => s.series !== 'F').map((s) => s.id);
+  SERIES.FINAL.sets = DRAW_SETS.map((s) => s.id);
   // 魔法鐘點／冷卻（Round 5）：每個小遊戲玩 plays 次後休息 lockMs
   const COOLDOWN_CONFIG = { plays: 5, lockMs: 5 * 60 * 1000 };
   // 英語小測驗（每個房間各一個，冷卻 key = "eng:<roomId>"）：每題答對 8 金幣，5 題全對 40 金幣
@@ -698,7 +708,7 @@
     tasksByFairy: FAIRIES.reduce((m, f) => { m[f.id] = TASKS.filter((t) => t.fairy === f.id); return m; }, {}),
     fairiesByRoom: ROOMS.reduce((m, r) => { m[r.id] = FAIRIES.filter((f) => f.room === r.id); return m; }, {}),
     furnitureByRoom: PLAY_ROOMS.reduce((m, r) => { m[r.id] = FURNITURE.filter((f) => f.shop !== false && f.rooms.indexOf(r.type) >= 0); return m; }, {}),
-    SETS, SERIES, SETS_CONFIG, KEEPSAKES, COOLDOWN_CONFIG, ENGLISH_CONFIG,
+    SETS, QUIZ_SETS, DRAW_SETS, SERIES, SETS_CONFIG, KEEPSAKES, COOLDOWN_CONFIG, ENGLISH_CONFIG,
     PET_CONFIG, PET_SPECIES, PET_CLOTHES, PET_MYSTERY, VISITORS,
     petSpeciesById: indexBy(PET_SPECIES),
     petClothById: indexBy(PET_CLOTHES),
