@@ -41,16 +41,17 @@
     if (!State.get().introDone) { startIntro(); return; }
     enterMain();
   }
-  async function newGame() {
+  function newGame() {
     if (State.hasSave()) {
-      const ok = await UI.confirm('開始新遊戲會把舊的存檔蓋掉喔，要重新開始嗎？', '重新開始', '先不要');
-      if (!ok) return;
+      renderTitle();
+      UI.toast('這一格已有進度，請選擇繼續遊戲。');
+      return;
     }
     showNaming();
   }
 
   /* ---------------- 取名 ---------------- */
-  function showNaming() {
+  function showNaming(restart = false) {
     const scr = $('#screen-name');
     clear(scr);
     const input = h('input', {
@@ -61,8 +62,8 @@
       h('button', { class: 'chip-btn', onClick: () => { input.value = n; } }, n)));
     const go = () => {
       const name = PG.util.cleanName(input.value) || D.CONFIG.defaultName;
-      State.newGame(name);
-      if (!State.save()) UI.toast('這個瀏覽器無法儲存進度，請先確認儲存空間。', 4000);
+      State.newGame(name, restart);
+      State.save();
       startIntro();
     };
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
@@ -135,7 +136,7 @@
     PG.Letters.update();
   }
   function manualSave() {
-    if (State.save()) UI.toast('💾 已存檔！'); else UI.toast('無法存檔（瀏覽器不允許）');
+    if (State.save()) UI.toast('💾 已存檔！');
   }
   function showHelp() {
     UI.modal({
@@ -148,13 +149,14 @@
     const s = UI.sheet({ title: '⚙️ 設定' });
     UI.append(s.body, h('div', { class: 'settings' }, [
       h('button', { class: 'btn btn-primary btn-big', 'data-action': 'save', onClick: manualSave }, UI.label('💾 存檔')),
+      h('button', { class: 'btn btn-soft btn-big', 'data-action': 'backup-now', onClick: PG.Profiles.backupCurrent }, '下載目前進度備份'),
       h('button', { class: 'btn btn-soft btn-big', onClick: () => { s.close(); showHelp(); } }, UI.label('❓ 玩法說明')),
       h('button', { class: 'btn btn-soft btn-big', onClick: () => { if (!State.save()) { UI.toast('存檔失敗，請先留在遊戲裡'); return; } s.close(); showTitle(); } }, UI.label('🏠 回標題・切換公主')),
       h('button', {
         class: 'btn btn-danger btn-big', 'data-action': 'restart',
         onClick: async () => {
           const ok = await UI.confirm(`確定要讓${State.princessName()}重新開始嗎？取好新名字並按「出發」後，原本的進度就會被取代。`, '重新開始', '先不要');
-          if (ok) { s.close(); showNaming(); }
+          if (ok) { s.close(); showNaming(true); }
         },
       }, UI.label('🔄 重新開始')),
       h('p', { class: 'ver' }, `${D.CONFIG.title} v${D.CONFIG.version}`),
@@ -173,6 +175,10 @@
 
   /* ---------------- 啟動 ---------------- */
   function boot() {
+    PG.bus.on('save-error', PG.Profiles.warn);
+    root.addEventListener('storage', e => {
+      if (PG.currentScreen === 'title' && (e.key === null || e.key.startsWith(D.CONFIG.saveKey))) renderTitle();
+    });
     PG.HUD.mount($('#hud'));
     PG.Castle.mount($('#scene'));
     PG.English.mountPill(); // 每個房間舞台上的「英語小測驗」小按鈕（必須在 Castle.mount 之後）

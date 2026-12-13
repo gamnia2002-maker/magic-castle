@@ -247,6 +247,10 @@
   /* ---------------- 狀態 ---------------- */
   let state = null;
   let saveTimer = null;
+  // 比對讀入時的完整字串，避免兩次存檔落在同一毫秒、或手機時間改變。
+  let baseline = null;
+  let dirty = false;
+  let saveIssue = null;
 
   function freshSets() {
     return {
@@ -459,6 +463,19 @@
     s.royal = sanitizeRoyal(raw.royal);
     s.visitor = sanitizeVisitor(raw.visitor);
 
+    // 套裝不能賣掉。只從能證明曾擁有的紀錄補回，不重發金幣或系列獎品。
+    const earned = new Set(s.sets.owned);
+    Object.keys(s.sets.ballStars).forEach(id => earned.add(id));
+    for (const series of Object.values(D.SERIES)) {
+      if (s.sets.seriesClaimed[series.id]) series.sets.forEach(id => earned.add(id));
+    }
+    // v1.10 開始每三題依序取得前四套。三套新衣上線前的答題數不能當作新衣證明。
+    D.SERIES.F.sets.slice(0, Math.floor(s.royal.correct / 3)).forEach(id => earned.add(id));
+    for (const id of [raw.clothes?.worn?.set, s.sets.ballLast?.set]) {
+      if (typeof id === 'string' && Object.hasOwn(D.setById, id)) earned.add(id);
+    }
+    s.sets.owned = Array.from(earned);
+
     if (isObj(raw.clothes)) {
       const owned = Array.isArray(raw.clothes.owned) ? raw.clothes.owned.filter((id) => D.clothingById[id]) : [];
       s.clothes.owned = Array.from(new Set(C.startClothes.concat(owned)));
@@ -498,11 +515,53 @@
   } catch (_) { /* 無法存檔時保留試玩功能 */ }
   const keyFor = n => n === 1 ? C.saveKey : C.saveKey + '.' + n;
 
+  const collectionKey = n => keyFor(n) + '.collection';
+
+  // 舊版分頁仍可能回寫整份舊存檔。額外保留同一格、同一次開局的已解鎖清單。
+  function rememberCollection(st, s) {
+    if (!s.sets.owned.length) return;
+    try {
+      const data = JSON.stringify({ createdAt: s.createdAt, name: s.name, owned: s.sets.owned });
+      if (st.getItem(collectionKey(slot)) !== data) st.setItem(collectionKey(slot), data);
+    } catch (_) { /* 額外清單不能影響主存檔 */ }
+  }
+
+  function readSlot(n) {
+    try {
+      const st = storage();
+      const raw = st && st.getItem(keyFor(n));
+      const parsed = raw && JSON.parse(raw);
+      if (!isObj(parsed)) return null;
+      try {
+        const record = JSON.parse(st.getItem(collectionKey(n)));
+        if (record && record.createdAt === parsed.createdAt && record.name === parsed.name &&
+            Array.isArray(record.owned) && isObj(parsed.sets)) {
+          const owned = Array.isArray(parsed.sets.owned) ? parsed.sets.owned : [];
+          parsed.sets.owned = owned.concat(record.owned.filter(id => typeof id === 'string' && Object.hasOwn(D.setById, id)));
+        }
+      } catch (_) { /* 清單損壞仍讀取主存檔 */ }
+      return { raw, data: sanitize(parsed) };
+    } catch (_) { return null; }
+  }
+
+  function failSave(reason) {
+    saveIssue = reason;
+    bus.emit('save-error', reason);
+    return false;
+  }
+
+  function cancelPending() {
+    clearTimeout(saveTimer);
+    saveTimer = null;
+    dirty = false;
+    saveIssue = null;
+  }
+
   const State = PG.State = {
     slot, slots,
     switchSlot(n) {
       if (!slots.includes(n)) return false;
-      if (saveTimer && !State.save()) return false;
+      if (dirty && !State.save()) return false;
       try { storage().setItem(lastSlot, String(n)); return true; }
       catch (_) { return false; }
     },
@@ -530,8 +589,14 @@
     has() { return !!state; },
 
     /** 新遊戲（不會自動存檔，呼叫端決定何時 save） */
-    newGame(name) {
+    newGame(name, restart = false) {
+      cancelPending();
+      // 只有設定中明確選擇重新開始，才允許取代目前已讀入的那一份。
+      if (!restart) baseline = null;
+      const previous = state;
       state = fresh(name);
+      if (previous && state.createdAt === previous.createdAt) state.createdAt++;
+      dirty = true;
       changed('new');
       return state;
     },
@@ -552,45 +617,60 @@
       const st = storage();
       try { return !!(st && st.getItem(keyFor(n))); } catch (e) { return false; }
     },
-    peekSave(n = slot) {
-      const st = storage();
-      try {
-        const raw = st && st.getItem(keyFor(n));
-        const parsed = raw && JSON.parse(raw);
-        return isObj(parsed) ? sanitize(parsed) : null;
-      } catch (e) { return null; }
-    },
+    peekSave(n = slot) { return readSlot(n)?.data || null; },
     load() {
-      const s = State.peekSave();
-      if (!s) return false;
-      state = s;
-      changed('load');
+      const entry = readSlot(slot);
+      if (!entry) return false;
+      cancelPending();
+      state = entry.data;
+      baseline = entry.raw;
+      rememberCollection(storage(), state);
+      bus.emit('change', 'load');
       return true;
+    },
+    saveIssue() { return saveIssue; },
+    checkCurrent() {
+      if (!state) return true;
+      try {
+        const st = storage();
+        if (!st) return failSave('storage');
+        if (st.getItem(keyFor(slot)) !== baseline) return failSave('conflict');
+        return true;
+      } catch (_) { return failSave('storage'); }
     },
     save() {
       clearTimeout(saveTimer); saveTimer = null;
       if (!state) return false;
-      const st = storage();
-      if (!st) return false;
+      dirty = true;
       try {
-        state.savedAt = Date.now();
-        st.setItem(keyFor(slot), JSON.stringify(state));
+        const st = storage();
+        const savedAt = Date.now();
+        const raw = JSON.stringify({ ...state, savedAt });
+        if (!State.checkCurrent()) return false;
+        st.setItem(keyFor(slot), raw);
+        baseline = raw;
+        state.savedAt = savedAt;
+        dirty = false;
+        saveIssue = null;
+        rememberCollection(st, state);
         bus.emit('saved');
         return true;
-      } catch (e) {
-        console.warn('[save] 存檔失敗', e);
-        return false;
-      }
+      } catch (_) { return failSave('storage'); }
     },
     scheduleSave() {
+      dirty = true;
       clearTimeout(saveTimer);
       saveTimer = setTimeout(State.save, 400);
     },
-    flush() { if (saveTimer) State.save(); },
+    flush() { if (dirty) State.save(); },
     clearSave() {
-      clearTimeout(saveTimer); saveTimer = null;
+      cancelPending();
+      baseline = null;
       const st = storage();
-      try { if (st) st.removeItem(keyFor(slot)); } catch (e) { /* ignore */ }
+      try {
+        st.removeItem(keyFor(slot));
+        st.removeItem(collectionKey(slot));
+      } catch (_) { /* ignore */ }
     },
     /** 重新開始：清除存檔並建立新狀態 */
     reset(name) {
@@ -844,7 +924,7 @@
     },
     // choice 為題庫內的選項編號，null 表示直接看解答。舊視窗不能重複領獎。
     royalAnswer(question, choice) {
-      if (!state || !question || state.royal.pending !== question) return null;
+      if (!state || !question || state.royal.pending !== question || !State.checkCurrent()) return null;
       const r = state.royal;
       if (choice !== null && (!question.order.includes(choice) || question.tried.includes(choice))) return null;
       if (choice !== null && choice !== 0) {
@@ -1084,6 +1164,7 @@
       const SC = D.SETS_CONFIG;
       const chk = State.canDraw();
       if (!chk.ok) return chk;
+      if (!State.checkCurrent()) return { ok: false, reason: 'storage' };
       state.sets.tickets -= 1;
       state.gold -= SC.drawCost;
       state.sets.draws += 1;
@@ -1309,9 +1390,17 @@
 
   // 離開頁面前把排程中的存檔寫掉
   if (root.addEventListener) {
+    const checkActive = () => {
+      if (state && PG.currentScreen !== 'title') State.checkCurrent();
+    };
+    root.addEventListener('storage', event => {
+      if (event.key === keyFor(slot) || event.key === null) checkActive();
+    });
+    root.addEventListener('pageshow', checkActive);
     root.addEventListener('pagehide', () => State.flush());
     if (root.document) {
-      root.document.addEventListener('visibilitychange', () => { if (root.document.visibilityState === 'hidden') State.flush(); });
+      root.document.addEventListener('visibilitychange', () => { if (root.document.visibilityState === 'hidden') State.flush();
+        else checkActive(); });
     }
   }
 
