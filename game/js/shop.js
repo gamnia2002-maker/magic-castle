@@ -18,7 +18,7 @@
   }
 
   const Shop = PG.Shop = {
-    openShop(tab) {
+    openShop(tab, focusId) {
       if (!State.has()) return null;
       const roomType = D.roomById[State.get().room].type;
       let cur = tab || (roomType === 'hall' ? 'all' : 'here');
@@ -48,16 +48,21 @@
       function renderGrid() {
         clear(grid);
         grid.scrollTop = 0;
-        list().forEach((f) => {
+        const items = list();
+        if (focusId) items.sort((a, b) => Number(b.id === focusId) - Number(a.id === focusId));
+        items.forEach((f) => {
           const n = State.ownedCount(f.id);
           const afford = n > 0 || State.get().gold >= f.price;
           const suits = f.rooms.indexOf(roomType) >= 0;
-          grid.appendChild(h('div', { class: 'item-card', dataset: { fid: f.id } },
+          const stored = suits && State.storage().find(x => x.fid === f.id);
+          grid.appendChild(h('div', { class: 'item-card' + (focusId === f.id ? ' requested' : ''), dataset: { fid: f.id } },
             suits ? h('span', { class: 'item-star', title: '適合現在的房間' }, UI.uiIcon('⭐', 16)) : null,
             h('div', { class: 'item-emoji' }, UI.furniIcon(f, 'item-icon')),
             h('div', { class: 'item-name' }, f.name),
             h('small', { class: 'item-own' }, n ? [UI.uiIcon('✅', 13), ' 已擁有'] : ' '),
-            h('button', {
+            stored ? h('button', { class: 'btn btn-primary btn-buy', 'data-action': 'buy-place',
+              onClick: () => { if (!sh.closed) { sh.close(); PG.Castle.placeFromStorage(stored.uid); } } }, '擺進房間')
+              : h('button', {
               class: 'btn btn-buy' + (afford ? '' : ' poor'), 'data-action': 'buy', disabled: n ? true : null,
               onClick: () => {
                 const r = State.buyFurniture(f.id);
@@ -67,11 +72,10 @@
         });
       }
       renderTabs(); renderGrid();
-      const off = PG.bus.on('change', () => { if (sh.closed) off(); });
       return sh;
     },
 
-    openStorage() {
+    openStorage(focusId) {
       if (!State.has()) return null;
       const sh = UI.sheet({ title: '📦 收納箱', titleIcon: 'ui_nav_storage', cls: 'storage-sheet', headExtra: null });
       const body = sh.body;
@@ -87,9 +91,10 @@
           return;
         }
         const grid = h('div', { class: 'item-grid' });
+        if (focusId) groups.sort((a, b) => Number(b.fid === focusId) - Number(a.fid === focusId));
         groups.forEach((g) => {
           grid.appendChild(h('button', {
-            class: 'item-card pick', dataset: { fid: g.fid, uid: String(g.uids[0]) }, 'data-action': 'place',
+            class: 'item-card pick' + (focusId === g.fid ? ' requested' : ''), dataset: { fid: g.fid, uid: String(g.uids[0]) }, 'data-action': 'place',
             onClick: () => { sh.close(); PG.Castle.placeFromStorage(g.uids[0]); },
           },
           State.suits(g.fid, roomId) ? h('span', { class: 'item-star' }, UI.uiIcon('⭐', 16)) : null,

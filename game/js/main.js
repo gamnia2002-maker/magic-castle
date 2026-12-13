@@ -14,8 +14,8 @@
     const scr = $('#screen-title');
     clear(scr);
     const bg = UI.assetBox(PG.Assets.title(), { emoji: '🏰', colors: ['#fff3e6', '#e9d5f5'] }, 'title-bg');
-    const has = State.hasSave();
-    const save = has ? State.peekSave() : null;
+    const save = State.peekSave();
+    const has = !!save;
     UI.append(scr, [
       bg,
       h('div', { class: 'title-content' },
@@ -25,7 +25,8 @@
         h('div', { class: 'title-buttons' },
           has ? h('button', { class: 'btn btn-primary btn-big', 'data-action': 'continue', onClick: continueGame },
             UI.label('▶ 繼續遊戲'), h('small', null, `${State.princessName(save)}　`, UI.uiIcon('🪙'), ` ${save.gold}`)) : null,
-          h('button', { class: 'btn ' + (has ? 'btn-soft' : 'btn-primary') + ' btn-big', 'data-action': 'new', onClick: newGame }, UI.label('✨ 開始新遊戲')),
+          !State.hasSave() ? h('button', { class: 'btn btn-primary btn-big', 'data-action': 'new', onClick: newGame }, UI.label('✨ 開始新遊戲')) : null,
+          h('button', { class: 'btn btn-soft', 'data-action': 'profiles', onClick: PG.Profiles.open }, UI.label('👑 切換公主與備份')),
           h('button', { class: 'btn btn-soft', onClick: showHelp }, UI.label('❓ 玩法說明')))),
     ]);
   }
@@ -60,8 +61,8 @@
       h('button', { class: 'chip-btn', onClick: () => { input.value = n; } }, n)));
     const go = () => {
       const name = PG.util.cleanName(input.value) || D.CONFIG.defaultName;
-      State.reset(name);
-      State.save();
+      State.newGame(name);
+      if (!State.save()) UI.toast('這個瀏覽器無法儲存進度，請先確認儲存空間。', 4000);
       startIntro();
     };
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
@@ -107,6 +108,7 @@
     UI.closeAll();
     UI.showScreen('main');
     PG.HUD.update(true);
+    PG.Letters.update();
     PG.Castle.renderStage();
     PG.Tasks.renderTracker();
     setTimeout(() => PG.Wizard.check(false), 600);
@@ -125,11 +127,12 @@
       btn('📦', '收納箱', 'storage', () => PG.Shop.openStorage()),
       btn('👗', '服裝店', 'clothes-shop', () => PG.Wardrobe.openShop()),
       btn('🪞', '衣櫥', 'wardrobe', () => PG.Wardrobe.open()),
-      btn('💾', '存檔', 'save', manualSave),
+      btn(PG.Letters.icon(), '來信', 'letters', PG.Letters.open),
       btn('⚙️', '設定', 'settings', openSettings),
       btn(UI.setuiIcon('gift_box', '🎁', 26), '套裝', 'sets-hub', () => PG.Sets.openHub()),
     ]);
     PG.Sets.updateBadge();
+    PG.Letters.update();
   }
   function manualSave() {
     if (State.save()) UI.toast('💾 已存檔！'); else UI.toast('無法存檔（瀏覽器不允許）');
@@ -144,14 +147,14 @@
   function openSettings() {
     const s = UI.sheet({ title: '⚙️ 設定' });
     UI.append(s.body, h('div', { class: 'settings' }, [
-      h('button', { class: 'btn btn-primary btn-big', onClick: () => { manualSave(); } }, UI.label('💾 存檔')),
+      h('button', { class: 'btn btn-primary btn-big', 'data-action': 'save', onClick: manualSave }, UI.label('💾 存檔')),
       h('button', { class: 'btn btn-soft btn-big', onClick: () => { s.close(); showHelp(); } }, UI.label('❓ 玩法說明')),
-      h('button', { class: 'btn btn-soft btn-big', onClick: () => { s.close(); State.save(); showTitle(); } }, UI.label('🏠 回標題畫面')),
+      h('button', { class: 'btn btn-soft btn-big', onClick: () => { if (!State.save()) { UI.toast('存檔失敗，請先留在遊戲裡'); return; } s.close(); showTitle(); } }, UI.label('🏠 回標題・切換公主')),
       h('button', {
         class: 'btn btn-danger btn-big', 'data-action': 'restart',
         onClick: async () => {
-          const ok = await UI.confirm('真的要刪除存檔，從頭開始嗎？', '重新開始', '先不要');
-          if (ok) { s.close(); State.clearSave(); showNaming(); }
+          const ok = await UI.confirm(`確定要讓${State.princessName()}重新開始嗎？取好新名字並按「出發」後，原本的進度就會被取代。`, '重新開始', '先不要');
+          if (ok) { s.close(); showNaming(); }
         },
       }, UI.label('🔄 重新開始')),
       h('p', { class: 'ver' }, `${D.CONFIG.title} v${D.CONFIG.version}`),
@@ -313,7 +316,7 @@
     winMinigame() { return PG.Minigames.winActive(); },
     loseMinigame() { return PG.Minigames.loseActive(); },
     closeAll: () => UI.closeAll(),
-    reloadAssets: () => PG.Assets.load(),
+    reloadAssets: () => PG.Assets.load(true),
     data: D,
   };
 

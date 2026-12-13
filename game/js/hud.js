@@ -131,14 +131,15 @@
           h('div', { class: 'stat-label' }, h('span', null, h('span', { class: 'stat-ico' }), ` ${s.name}`), val),
           h('div', { class: 'stat-bar' }, fill));
       });
+      const fold = h('button', { class: 'hud-fold', 'data-action': 'fold', onClick: State.toggleCompact });
       const panel = h('div', { class: 'hud-panel' },
         h('div', { class: 'hud-name' }, h('span', { class: 'hud-crown' }), name),
-        h('div', { class: 'hud-gold', 'aria-label': '金幣' }, h('span', { class: 'coin' }), gold),
+        h('div', { class: 'hud-gold', 'aria-label': '金幣' }, h('span', { class: 'coin' }), gold, fold),
         h('div', { class: 'stats' }, statEls));
 
       container.appendChild(cardWrap);
       container.appendChild(panel);
-      els = { card, art, ribbon, badges, name, gold, bars, container, petSlot };
+      els = { fold, card, art, ribbon, badges, name, gold, bars, container, petSlot };
       lastHeroKey = '';
       lastPetSig = null;
       HUD.paintIcons();
@@ -162,6 +163,10 @@
     update(forceArt) {
       if (!els || !State.has()) return;
       const s = State.get();
+      els.container.classList.toggle('compact', s.compact);
+      els.fold.textContent = s.compact ? '展開' : '收合';
+      els.fold.setAttribute('aria-expanded', String(!s.compact));
+      els.fold.setAttribute('aria-label', els.fold.textContent + '公主圖卡');
       els.name.textContent = State.princessName();
       els.gold.textContent = String(s.gold);
       if (prevGold != null && prevGold !== s.gold) HUD.pulse('gold');

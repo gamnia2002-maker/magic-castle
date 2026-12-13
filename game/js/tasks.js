@@ -132,7 +132,13 @@
     },
 
     /* ----- 取物送物 ----- */
-    startFetch(task) {
+    async startFetch(task) {
+      const active = State.get().fetch;
+      if (active && active.taskId !== task.id) {
+        const ok = await UI.confirm('要先放下「' + D.taskById[active.taskId].title + '」，改接「' + task.title + '」嗎？', '改接新任務', '繼續原任務');
+        if (!ok) return { success: false, started: false };
+      }
+      if (active && active.taskId === task.id) return { success: false, started: true };
       const p = task.params;
       const giver = D.fairyById[task.fairy];
       State.get().fetch = { taskId: task.id, stage: p.findIn ? 'find' : 'deliver' };

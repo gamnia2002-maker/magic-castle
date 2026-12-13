@@ -192,6 +192,7 @@
    * 回傳 { el, close }
    */
   function modal(opts) {
+    dismissToast();
     opts = opts || {};
     const dismissible = opts.dismissible !== false;
     let closed = false;
@@ -236,6 +237,7 @@
 
   /** 底部抽屜（商店、收納箱、地圖、設定） */
   function sheet(opts) {
+    dismissToast();
     opts = opts || {};
     let closed = false;
     const head = h('div', { class: 'sheet-head' },
@@ -294,6 +296,11 @@
 
   /* ---------------- 提示 ---------------- */
   let toastTimer = null;
+  function dismissToast() {
+    clearTimeout(toastTimer);
+    const el = $('#toast');
+    if (el) el.classList.remove('show');
+  }
   function toast(text, ms, pos) {
     let el = $('#toast');
     if (!el) { el = h('div', { id: 'toast', class: 'toast', role: 'status' }); doc.body.appendChild(el); }
@@ -382,5 +389,5 @@
   /** 純文字中的 {name} 代換 */
   function fill(text) { return String(text).replace(/\{name\}/g, PG.State.has() ? PG.State.princessName() : '公主'); }
 
-  PG.UI = { h, append, clear, $, assetBox, addImg, furniIcon, icon, itemIcon, uiIcon, setuiIcon, lead, label, roomIcon, taskIcon, fairyIcon, modal, sheet, closeAll, topOverlay, confirm, toast, celebrate, confetti, rewardChips, showScreen, fill };
+  PG.UI = { h, append, clear, $, assetBox, addImg, furniIcon, icon, itemIcon, uiIcon, setuiIcon, lead, label, roomIcon, taskIcon, fairyIcon, modal, sheet, closeAll, topOverlay, confirm, toast, dismissToast, celebrate, confetti, rewardChips, showScreen, fill };
 })(window);

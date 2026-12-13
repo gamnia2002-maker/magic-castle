@@ -159,6 +159,16 @@
   }
 
   function renderFurniture() {
+    const lit = renderedRoom === 'garden' && State.roomFurniture(renderedRoom).some(f => f.fid === 'g_lantern');
+    const swarm = stageEl.querySelector('.fireflies');
+    if (swarm && !lit) swarm.remove();
+    if (!swarm && lit) {
+      const lights = Array.from({ length: 16 }, (_, i) => h('i', { style: {
+        left: (6 + (i * 37) % 88) + '%', top: (29 + (i * 19) % 49) + '%',
+        animationDelay: (-i * .81) + 's', animationDuration: (4 + i % 5) + 's',
+      } }));
+      stageEl.appendChild(h('div', { class: 'fireflies', 'aria-hidden': 'true' }, lights));
+    }
     clear(furniLayer);
     State.roomFurniture(renderedRoom)
       .slice().sort((a, b) => a.y - b.y)
@@ -235,13 +245,16 @@
     // 提示文字
     let hint = '';
     if (p.hub) {
-      hint = '🏰 這裡是大廳走廊，不能擺家具。往右去各個房間，或上樓吧！';
+      hint = State.tasksDoneCount() === 0 ? '點鈴鈴接任務，或打開「來信」看看小花的願望。' : '點房間名稱，就可以打開城堡地圖！';
     } else if (!p.done && p.match === 0) {
       hint = State.storage().length ? '📦 打開「收納箱」，把家具擺進這個房間吧！' : '🛒 到「家具店」買家具，把房間布置得漂漂亮亮！';
     } else if (!p.done && p.match < p.needMatch) {
       hint = `⭐ 還差 ${p.needMatch - p.match} 件「${room.name}」的家具就完成囉！`;
     }
-    showHint(hint);
+    if (room.id === 'garden' && State.taskStatus('t01') === 'done' && !State.ownedCount('g_lantern')) {
+      hint = '小花想點亮花園燈，打開「來信」看看吧！';
+    }
+    showHint(selectedUid || State.get().fetch ? '' : hint);
   }
   // 提示氣泡：同一則提示每次遊戲只出現一次，約 4 秒後自動消失
   const hintSeen = {};
@@ -400,24 +413,40 @@
     UI.toast(`📦 ${item.name} 收進收納箱了`);
   }
 
-  /** 找一個不太會跟其他家具重疊的位置 */
-  function freeSpot(roomId) {
-    const others = State.roomFurniture(roomId);
-    let best = { x: 50, y: 75 };
-    let bestDist = -1;
-    for (let i = 0; i < 16; i++) {
-      const x = 22 + Math.random() * 56;
-      const y = 58 + Math.random() * 32;
-      let d = Infinity;
-      others.forEach((o) => { d = Math.min(d, Math.hypot(o.x - x, (o.y - y) * 1.3)); });
-      fairyAvoid(roomId).forEach((o) => { d = Math.min(d, Math.hypot(o.x - x, (o.y - y) * 1.3)); });
-      if (d > bestDist) { bestDist = d; best = { x, y }; }
-      if (d > 18) break;
+  // 家具的座標在底邊中心，碰撞檢查用實際像素，並預留工具列與妖精浮動空間。
+  function freeSpot(roomId, item) {
+    const rect = stageEl.getBoundingClientRect();
+    const w = rect.width, h = rect.height;
+    if (!w || !h) return { x: 25, y: 76 };
+    function footprint(it, x, y) {
+      const size = Math.max(44, w * .24 * (it.scale || 1) * depth(y));
+      const cx = x * w / 100, bottom = y * h / 100;
+      return { l: cx - size / 2, r: cx + size / 2, t: bottom - size, b: bottom };
     }
-    return best;
-  }
-  function fairyAvoid(roomId) {
-    return (D.fairiesByRoom[roomId] || []).map((f) => ({ x: f.spot.x, y: f.spot.y + 6 }));
+    const blocks = State.roomFurniture(roomId).map(f => footprint(D.furnitureById[f.fid], f.x, f.y));
+    const fixed = [];
+    sceneEl.querySelectorAll('.fairy,.wizard-sprite,.fetch-item,.scene-ui button,.visitor-btn').forEach(el => {
+      const b = el.getBoundingClientRect();
+      if (!b.width) return;
+      // 忽略進房時整個舞台的平移動畫。
+      const origin = stageEl.contains(el) ? rect : sceneEl.getBoundingClientRect();
+      fixed.push({ l: b.left - origin.left, r: b.right - origin.left, t: b.top - origin.top - 7, b: b.bottom - origin.top + 7 });
+    });
+    const overlap = (a, b) => Math.max(0, Math.min(a.r, b.r + 6) - Math.max(a.l, b.l - 6)) *
+      Math.max(0, Math.min(a.b, b.b + 6) - Math.max(a.t, b.t - 6));
+    let best, penalty = Infinity;
+    for (let y = 40; y <= 94; y += 2) {
+      for (let x = 8; x <= 92; x += 3) {
+        const box = footprint(item, x, y);
+        if (box.l < 4 || box.r > w - 4 || box.t < 4) continue;
+        let score = Math.abs(y - 76) + Math.abs(x - 32) * .15;
+        score += Math.max(0, box.b - h + 72) * 60;
+        for (const area of fixed) score += overlap(box, area) * 12;
+        for (const area of blocks) score += overlap(box, area);
+        if (score < penalty) { penalty = score; best = { x, y }; }
+      }
+    }
+    return best || { x: 25, y: 76 };
   }
 
   /** 從收納箱把家具放進目前房間 */
@@ -426,7 +455,8 @@
     if (!f) return false;
     const roomId = State.get().room;
     if (D.roomById[roomId].hub) { UI.toast('🏰 大廳走廊不能擺家具，去別的房間吧！'); return false; }
-    const pos = (x == null || y == null) ? freeSpot(roomId) : { x, y };
+    const pos = (x == null || y == null) ? freeSpot(roomId, D.furnitureById[f.fid]) : { x, y };
+    UI.dismissToast();
     justPlaced = uid;
     selectedUid = uid;
     State.placeFurniture(uid, roomId, pos.x, pos.y);

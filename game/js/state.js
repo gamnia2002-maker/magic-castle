@@ -31,7 +31,7 @@
   const Assets = PG.Assets = {
     manifest: null,      // 正規化後的 manifest，或 null（不存在／壞掉）
     baseUrl: null,       // manifest 所在資料夾（路徑相對於它）
-    stamp: Date.now(),   // 圖片 cache-busting
+    stamp: C.version,   // 一般遊玩沿用同一版的圖片快取
     loading: null,
     lastError: null,
 
@@ -42,14 +42,15 @@
     },
 
     /** 每次進入標題／主畫面都會呼叫；永遠不會 reject */
-    load() {
+    load(force = false) {
+      if (this.manifest && !force) return Promise.resolve(this.manifest);
       if (this.loading) return this.loading;
       const url = new URL(this.manifestUrl(), root.location.href);
       url.searchParams.set('t', String(Date.now()));
       const done = (m, err) => {
         this.manifest = m;
         this.lastError = err || null;
-        this.stamp = Date.now();
+        if (force) this.stamp = Date.now();
         this.loading = null;
         bus.emit('assets', m);
         return m;
@@ -296,6 +297,8 @@
       roomsDone: {},          // roomId -> 完成時間
       allDone: false,         // 9 間全部完成大獎是否已發放
       endingSeen: false,
+      letters: [],
+      compact: false,
       tasks: {},              // taskId -> { done, plays, at }
       fetch: null,            // 取物送物進行中（第 2 階段使用）
       clothes: { owned: C.startClothes.slice(), worn: Object.assign({}, C.startWorn, { set: null }) },
@@ -382,6 +385,8 @@
     s.introDone = !!raw.introDone;
     s.allDone = !!raw.allDone;
     s.endingSeen = !!raw.endingSeen;
+    s.compact = raw.compact === true;
+    if (Array.isArray(raw.letters)) s.letters = D.PLAY_ROOMS.map(r => r.id).filter(id => raw.letters.includes(id));
     s.createdAt = num(raw.createdAt, s.createdAt);
     s.savedAt = num(raw.savedAt, 0);
 
@@ -414,7 +419,10 @@
         if (D.taskById[k] && isObj(t)) s.tasks[k] = { done: !!t.done, plays: Math.floor(num(t.plays, 0)), at: num(t.at, 0) };
       });
     }
-    if (isObj(raw.fetch) && D.taskById[raw.fetch.taskId]) s.fetch = Object.assign({}, raw.fetch);
+    if (isObj(raw.fetch) && D.taskById[raw.fetch.taskId]?.type === 'fetch') {
+      const task = D.taskById[raw.fetch.taskId];
+      s.fetch = { taskId: task.id, stage: task.params.findIn && raw.fetch.stage === 'find' ? 'find' : 'deliver' };
+    }
     s.sets = sanitizeSets(raw.sets, s);
     s.cooldown = sanitizeCooldown(raw.cooldown);
     s.english = sanitizeEnglish(raw.english);
@@ -451,7 +459,44 @@
     try { return root.localStorage || null; } catch (e) { return null; }
   }
 
+  // 每個分頁各自固定使用開啟時的存檔，避免另一個分頁切換公主後寫錯位置。
+  const slots = [1, 2, 3];
+  const lastSlot = C.saveKey + '.active';
+  let slot = 1;
+  try {
+    const remembered = Number(storage().getItem(lastSlot));
+    if (slots.includes(remembered)) slot = remembered;
+  } catch (_) { /* 無法存檔時保留試玩功能 */ }
+  const keyFor = n => n === 1 ? C.saveKey : C.saveKey + '.' + n;
+
   const State = PG.State = {
+    slot, slots,
+    switchSlot(n) {
+      if (!slots.includes(n)) return false;
+      if (saveTimer && !State.save()) return false;
+      try { storage().setItem(lastSlot, String(n)); return true; }
+      catch (_) { return false; }
+    },
+    restoreEmpty(n, data) {
+      if (!slots.includes(n) || !isObj(data) || data.version !== 2 || !cleanName(data.name)
+          || !Array.isArray(data.furniture) || !isObj(data.clothes) || !isObj(data.tasks)
+          || !Number.isFinite(data.gold) || !D.ROOMS.some(r => r.id === data.room)) return false;
+      try {
+        const st = storage();
+        if (st.getItem(keyFor(n)) !== null) return false;
+        st.setItem(keyFor(n), JSON.stringify(sanitize(data)));
+        return true;
+      } catch (_) { return false; }
+    },
+    toggleCompact() { state.compact = !state.compact; changed('compact'); },
+    claimLetter(roomId) {
+      const entry = PG.Letters.entries.find(e => e.room === roomId);
+      if (!entry || PG.Letters.status(entry) !== 'ready') return null;
+      state.letters.push(roomId);
+      const got = applyReward({ gold: PG.Letters.reward });
+      changed('letter');
+      return got;
+    },
     get() { return state; },
     has() { return !!state; },
 
@@ -474,15 +519,16 @@
     },
 
     /* ----- 存檔 ----- */
-    hasSave() {
+    hasSave(n = slot) {
       const st = storage();
-      try { return !!(st && st.getItem(C.saveKey)); } catch (e) { return false; }
+      try { return !!(st && st.getItem(keyFor(n))); } catch (e) { return false; }
     },
-    peekSave() {
+    peekSave(n = slot) {
       const st = storage();
       try {
-        const raw = st && st.getItem(C.saveKey);
-        return raw ? sanitize(JSON.parse(raw)) : null;
+        const raw = st && st.getItem(keyFor(n));
+        const parsed = raw && JSON.parse(raw);
+        return isObj(parsed) ? sanitize(parsed) : null;
       } catch (e) { return null; }
     },
     load() {
@@ -499,7 +545,7 @@
       if (!st) return false;
       try {
         state.savedAt = Date.now();
-        st.setItem(C.saveKey, JSON.stringify(state));
+        st.setItem(keyFor(slot), JSON.stringify(state));
         bus.emit('saved');
         return true;
       } catch (e) {
@@ -515,7 +561,7 @@
     clearSave() {
       clearTimeout(saveTimer); saveTimer = null;
       const st = storage();
-      try { if (st) st.removeItem(C.saveKey); } catch (e) { /* ignore */ }
+      try { if (st) st.removeItem(keyFor(slot)); } catch (e) { /* ignore */ }
     },
     /** 重新開始：清除存檔並建立新狀態 */
     reset(name) {
